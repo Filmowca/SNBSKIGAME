@@ -261,6 +261,26 @@ export const INSTRUCTORS: InstructorProfile[] = [
     speedBonus: 0,
     teachBonus: 0,
   },
+  {
+    id: 'artur',
+    name: 'Artur',
+    role: 'Strażak • Wóz Bojowy',
+    discipline: 'SNOWBOARD',
+    tagline: 'Jedzie na drabinie wozu strażackiego na sygnale! Taranuje wszystko • 0 pkt',
+    accentHex: '#ef4444',
+    jacketPrimary: 0x1b2436,
+    jacketSecondary: 0xfacc15,
+    pantsColor: 0x1b2436,
+    helmetColor: 0xd1d5db,
+    headwear: 'none',
+    goggleStyle: 'none',
+    hairStyle: 'shortMale',
+    hairColor: 0xd1d5db,
+    isFiretruckEasterEgg: true,
+    gearTheme: 'frostHeart',
+    speedBonus: 1.16,
+    teachBonus: 0,
+  },
 ];
 
 export function getInstructorById(id: string): InstructorProfile {

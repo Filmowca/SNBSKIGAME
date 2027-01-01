@@ -9,6 +9,7 @@ export interface CameraTargetState {
   heightAboveGround: number;
   boostActive: boolean;
   wipeout: boolean;
+  firetruck?: boolean;
 }
 
 export class CameraRig {
@@ -39,8 +40,10 @@ export class CameraRig {
   }
 
   public snapTo(state: CameraTargetState): void {
-    this.currentPos.set(state.x, state.y + 4.3, state.z + 7.8);
-    this.currentLookAt.set(state.x, state.y + 0.6, state.z - 12);
+    const truckBack = state.firetruck ? 3.5 : 0;
+    const truckUp = state.firetruck ? 2.1 : 0;
+    this.currentPos.set(state.x, state.y + 4.3 + truckUp, state.z + 7.8 + truckBack);
+    this.currentLookAt.set(state.x, state.y + (state.firetruck ? 1.7 : 0.6), state.z - 12);
     this.currentRoll = 0;
     this.currentFov = 62;
     this.shakeIntensity = 0;
@@ -54,15 +57,17 @@ export class CameraRig {
     const airPullBack = Math.min(3.6, state.heightAboveGround * 0.42);
     const boostPull = state.boostActive ? 1.15 : 0;
     const speedRatio = THREE.MathUtils.clamp((state.speed - 14) / 36, 0, 1.2);
+    const truckBack = state.firetruck ? 3.5 : 0;
+    const truckUp = state.firetruck ? 2.1 : 0;
 
-    const camBack = 7.4 + airPullBack + boostPull;
-    const camHeight = 3.9 + airPullBack * 0.42 + (state.wipeout ? 1.4 : 0);
+    const camBack = 7.4 + truckBack + airPullBack + boostPull;
+    const camHeight = 3.9 + truckUp + airPullBack * 0.42 + (state.wipeout ? 1.4 : 0);
     const lateralLead = state.carveAmount * 1.15;
 
     this.desiredPos.set(state.x + lateralLead * 0.65, state.y + camHeight, state.z + camBack);
     this.desiredLookAt.set(
       state.x + lateralLead * 1.35,
-      state.y + 0.65 - state.heightAboveGround * 0.14,
+      state.y + (state.firetruck ? 1.65 : 0.65) - state.heightAboveGround * 0.14,
       state.z - 13.5
     );
 

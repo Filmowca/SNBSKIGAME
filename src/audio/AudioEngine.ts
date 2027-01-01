@@ -20,6 +20,8 @@ export class AudioEngine {
   private grindFilter: BiquadFilterNode | null = null;
   private grindGain: GainNode | null = null;
   private grindOscGain: GainNode | null = null;
+  private sirenOsc: OscillatorNode | null = null;
+  private sirenGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
   private unlocked = false;
@@ -79,6 +81,7 @@ export class AudioEngine {
       this.windGain?.gain.setTargetAtTime(0, t, 0.06);
       this.grindGain?.gain.setTargetAtTime(0, t, 0.04);
       this.grindOscGain?.gain.setTargetAtTime(0, t, 0.04);
+      this.sirenGain?.gain.setTargetAtTime(0, t, 0.05);
     }
   }
 
@@ -172,6 +175,20 @@ export class AudioEngine {
     grindOscFilter.connect(this.grindOscGain);
     this.grindOscGain.connect(this.sfxGain);
     grindOsc.start();
+
+    // 4. Firetruck European two-tone emergency siren (Artur Easter Egg!)
+    this.sirenOsc = ctx.createOscillator();
+    this.sirenOsc.type = 'triangle';
+    this.sirenOsc.frequency.value = 587.33;
+    const sirenFilter = ctx.createBiquadFilter();
+    sirenFilter.type = 'lowpass';
+    sirenFilter.frequency.value = 1450;
+    this.sirenGain = ctx.createGain();
+    this.sirenGain.gain.value = 0;
+    this.sirenOsc.connect(sirenFilter);
+    sirenFilter.connect(this.sirenGain);
+    this.sirenGain.connect(this.sfxGain);
+    this.sirenOsc.start();
   }
 
   public updateContinuous(params: {
@@ -182,6 +199,7 @@ export class AudioEngine {
     grinding: boolean;
     isPowder: boolean;
     boostActive: boolean;
+    fireSirenActive?: boolean;
   }): void {
     if (!this.ctx || !this.unlocked || !this.isPlayingRun) return;
     const t = this.ctx.currentTime;
@@ -217,6 +235,49 @@ export class AudioEngine {
       this.grindGain?.gain.setTargetAtTime(0, t, 0.03);
       this.grindOscGain?.gain.setTargetAtTime(0, t, 0.03);
     }
+
+    // Firetruck European two-tone siren (TI-TA / WEE-WOO)
+    if (params.fireSirenActive) {
+      const highTone = Math.floor(t / 0.44) % 2 === 0;
+      this.sirenOsc?.frequency.setTargetAtTime(highTone ? 659.25 : 493.88, t, 0.025);
+      this.sirenGain?.gain.setTargetAtTime(0.115, t, 0.04);
+    } else {
+      this.sirenGain?.gain.setTargetAtTime(0, t, 0.05);
+    }
+  }
+
+  public playTruckSmash(): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+
+    // Chunky low bash thump
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+    g.gain.setValueAtTime(0.36, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.2);
+
+    // Debris crunch burst
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(980, t);
+    filter.Q.value = 1.1;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.32, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    src.connect(filter);
+    filter.connect(ng);
+    ng.connect(this.sfxGain);
+    src.start(t);
+    src.stop(t + 0.24);
   }
 
   public playOllie(isKicker: boolean): void {

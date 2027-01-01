@@ -55,6 +55,7 @@ export class UIManager {
 
   // HUD elements
   private hudEl!: HTMLElement;
+  private scoreLabelEl!: HTMLElement;
   private scoreValEl!: HTMLElement;
   private comboWrapEl!: HTMLElement;
   private comboTextEl!: HTMLElement;
@@ -250,7 +251,7 @@ export class UIManager {
                 <span class="selector-label">WYBIERZ INSTRUKTORA</span>
                 <span id="instructor-bio" class="instructor-bio">...</span>
               </div>
-              <div id="roster-grid" class="roster-grid three-col" data-ui-interactive="true"></div>
+              <div id="roster-grid" class="roster-grid four-col" data-ui-interactive="true"></div>
 
               <div class="mode-and-cta">
                 <div class="mode-switch" data-ui-interactive="true">
@@ -380,6 +381,7 @@ export class UIManager {
 
   private cacheElements(): void {
     this.hudEl = this.root.querySelector('#hud')!;
+    this.scoreLabelEl = this.root.querySelector('.score-label')!;
     this.scoreValEl = this.root.querySelector('#hud-score')!;
     this.comboWrapEl = this.root.querySelector('#hud-combo-wrap')!;
     this.comboTextEl = this.root.querySelector('#hud-combo-text')!;
@@ -435,16 +437,28 @@ export class UIManager {
   private renderRoster(): void {
     const active = getInstructorById(this.selectedInstructorId);
     this.instructorBioEl.textContent = `${active.role} • ${active.tagline}`;
-    this.startPlayBtn.textContent = active.isChessEasterEgg ? 'GRAJ W SZACHY ♟️' : 'DAWAJ NA STOK!';
+    this.startPlayBtn.textContent = active.isChessEasterEgg
+      ? 'GRAJ W SZACHY ♟️'
+      : active.isFiretruckEasterEgg
+        ? 'NA SYGNALE! 🚒'
+        : 'DAWAJ NA STOK!';
 
     this.rosterGridEl.innerHTML = INSTRUCTORS.map((inst) => {
       const selected = inst.id === this.selectedInstructorId ? ' active' : '';
-      const icon = inst.isChessEasterEgg ? '♟️' : inst.discipline === 'SKI' ? '⛷️' : '🏂';
+      const icon = inst.isChessEasterEgg
+        ? '♟️'
+        : inst.isFiretruckEasterEgg
+          ? '🚒'
+          : inst.discipline === 'SKI'
+            ? '⛷️'
+            : '🏂';
       const gearTag = inst.isChessEasterEgg
         ? 'SNB • Szachy'
-        : inst.discipline === 'SKI'
-          ? 'Narty'
-          : 'Snowboard';
+        : inst.isFiretruckEasterEgg
+          ? 'Wóz • 0 pkt'
+          : inst.discipline === 'SKI'
+            ? 'Narty'
+            : 'Snowboard';
       return `
         <button
           type="button"
@@ -621,12 +635,22 @@ export class UIManager {
     this.distValEl.textContent = formatNumber(snap.distanceM);
 
     const isChess = snap.instructorId === 'damian';
+    const isFiretruck = snap.instructorId === 'artur';
+
+    this.scoreLabelEl.textContent = isFiretruck ? 'BEZPUNKTOWY' : 'WYNIK';
 
     if (isChess) {
       if (this.zoneBadgeEl.dataset.zone !== 'CHESS') {
         this.zoneBadgeEl.dataset.zone = 'CHESS';
         this.zoneBadgeEl.textContent = 'KĄCIK SZACHOWY ♟️';
         this.zoneBadgeEl.style.background = '#10b981';
+      }
+    } else if (isFiretruck) {
+      const ftKey = `FT_${snap.zone}`;
+      if (this.zoneBadgeEl.dataset.zone !== ftKey) {
+        this.zoneBadgeEl.dataset.zone = ftKey;
+        this.zoneBadgeEl.textContent = `🚒 NA SYGNALE • ${ZONE_META[snap.zone].label}`;
+        this.zoneBadgeEl.style.background = '#dc2626';
       }
     } else if (this.zoneBadgeEl.dataset.zone !== snap.zone) {
       this.zoneBadgeEl.dataset.zone = snap.zone;
@@ -635,7 +659,7 @@ export class UIManager {
       this.zoneBadgeEl.style.background = meta.bannerColor;
     }
 
-    const showStudent = snap.mode === 'LESSON' && !isChess;
+    const showStudent = snap.mode === 'LESSON' && !isChess && !isFiretruck;
     this.studentHudPill.classList.toggle('hidden', !showStudent);
     if (showStudent) {
       this.studentDotEl.style.background = snap.studentBadgeHex;
@@ -645,7 +669,7 @@ export class UIManager {
 
     this.boostBtn.classList.toggle('hidden', isChess);
 
-    if (snap.comboPoints > 0) {
+    if (snap.comboPoints > 0 && !isFiretruck) {
       this.comboWrapEl.classList.remove('hidden');
       this.comboTextEl.textContent = `${formatNumber(snap.comboPoints)} × ${snap.comboMultiplier}`;
       this.comboBarFillEl.style.transform = `scaleX(${snap.comboTimerRatio > 0 ? snap.comboTimerRatio : 1})`;
@@ -658,7 +682,17 @@ export class UIManager {
     const isReady = !snap.boostActive && snap.boostCharge >= 0.999;
     this.boostBtn.classList.toggle('ready', isReady);
     this.boostBtn.classList.toggle('active', snap.boostActive);
-    this.boostLabelEl.textContent = snap.boostActive ? 'BOOST!' : isReady ? 'BOOST' : 'FLOW';
+    this.boostLabelEl.textContent = isFiretruck
+      ? snap.boostActive
+        ? 'SYRENA!'
+        : isReady
+          ? 'SYRENA'
+          : 'TURBO'
+      : snap.boostActive
+        ? 'BOOST!'
+        : isReady
+          ? 'BOOST'
+          : 'FLOW';
 
     const showCrouch = isPlaying && snap.riderState === 'GROUND' && snap.crouchCharge > 0.05;
     this.crouchBarWrap.classList.toggle('hidden', !showCrouch);
@@ -674,15 +708,18 @@ export class UIManager {
 
   public showWipeoutModal(snap: GameSnapshot): void {
     const inst = getInstructorById(snap.instructorId);
-    const summary = this.historyService.recordRun({
-      score: snap.score,
-      distance: snap.distanceM,
-      bestCombo: snap.bestCombo,
-      instructorName: inst.name,
-      discipline: snap.discipline,
-      mode: snap.mode,
-      studentLevel: snap.studentLevel,
-    });
+    const summary =
+      inst.isChessEasterEgg || inst.isFiretruckEasterEgg
+        ? this.historyService.getHistory()
+        : this.historyService.recordRun({
+            score: snap.score,
+            distance: snap.distanceM,
+            bestCombo: snap.bestCombo,
+            instructorName: inst.name,
+            discipline: snap.discipline,
+            mode: snap.mode,
+            studentLevel: snap.studentLevel,
+          });
 
     this.wipeoutScoreEl.textContent = formatNumber(snap.score);
     this.wipeoutDistEl.textContent = `${formatNumber(snap.distanceM)} m`;

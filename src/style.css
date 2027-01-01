@@ -676,26 +676,31 @@ body,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.roster-grid.four-col {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
 .roster-card.wide {
-  flex-direction: row;
+  flex-direction: column;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding: 9px 10px;
+  gap: 2px;
+  padding: 8px 6px;
 }
 
 .roster-card.wide .rc-swatch {
-  width: 8px;
-  height: 22px;
-  margin-bottom: 0;
+  width: 24px;
+  height: 4px;
+  margin-bottom: 2px;
 }
 
 .roster-card.wide .rc-name {
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .roster-card.wide .rc-type {
-  font-size: 11px;
+  font-size: 10.5px;
+  white-space: nowrap;
 }
 
 .roster-card {
@@ -1225,20 +1230,24 @@ body,
   .instructor-bio {
     font-size: 9.5px;
   }
-  .roster-card.wide {
-    padding: 5px 6px;
+  .roster-grid.four-col {
     gap: 4px;
-    border-radius: 10px;
+  }
+  .roster-card.wide {
+    padding: 4px 4px;
+    gap: 1px;
+    border-radius: 9px;
   }
   .roster-card.wide .rc-swatch {
-    width: 5px;
-    height: 15px;
+    width: 18px;
+    height: 3.5px;
+    margin-bottom: 1px;
   }
   .roster-card.wide .rc-name {
-    font-size: 11.5px;
+    font-size: 11px;
   }
   .roster-card.wide .rc-type {
-    font-size: 9.5px;
+    font-size: 8.5px;
   }
   .mode-and-cta {
     grid-template-columns: 1.25fr 0.75fr;

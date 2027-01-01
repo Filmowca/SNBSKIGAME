@@ -18,6 +18,7 @@ export interface SolidObstacle {
   scale: number;
   rotY: number;
   nearMissed: boolean;
+  smashed?: boolean;
 }
 
 export interface SlalomPole {
@@ -28,6 +29,7 @@ export interface SlalomPole {
   isOrange: boolean;
   isTrainingCone: boolean;
   resolved: boolean;
+  smashed?: boolean;
 }
 
 export interface KickerObstacle {
@@ -52,6 +54,7 @@ export interface RailObstacle {
   halfWidth: number;
   isBox: boolean;
   colorIndex: number;
+  smashed?: boolean;
 }
 
 export interface AerialStar {
@@ -68,6 +71,7 @@ export interface LampProp {
   z: number;
   side: -1 | 1;
   nearMissed: boolean;
+  smashed?: boolean;
 }
 
 export interface LiftTowerProp {
@@ -75,6 +79,7 @@ export interface LiftTowerProp {
   y: number;
   z: number;
   nearMissed: boolean;
+  smashed?: boolean;
 }
 
 export interface SnowCannonProp {
@@ -83,6 +88,7 @@ export interface SnowCannonProp {
   z: number;
   rotY: number;
   nearMissed: boolean;
+  smashed?: boolean;
 }
 
 export interface ChunkData {
@@ -1054,6 +1060,10 @@ export class WorldGenerator {
     }
   }
 
+  public refreshInstances(): void {
+    this.rebuildInstances();
+  }
+
   private rebuildInstances(): void {
     let treeCount = 0;
     let rockCount = 0;
@@ -1098,6 +1108,7 @@ export class WorldGenerator {
       }
 
       for (const obs of chunk.obstacles) {
+        if (obs.smashed) continue;
         if (obs.kind === 'tree' && treeCount < MAX_TREES) {
           this.dummy.position.set(obs.x, obs.y - 0.15, obs.z);
           this.dummy.rotation.set(0, obs.rotY, 0);
@@ -1125,6 +1136,7 @@ export class WorldGenerator {
       }
 
       for (const pole of chunk.slalomPoles) {
+        if (pole.smashed) continue;
         if (poleCount >= MAX_SLALOM_POLES) break;
         const py = getTerrainHeight(pole.x, pole.z);
         const dirYaw = pole.passSide < 0 ? Math.PI : 0;
@@ -1196,6 +1208,7 @@ export class WorldGenerator {
       }
 
       for (const r of chunk.rails) {
+        if (r.smashed) continue;
         if (railCount >= MAX_RAILS) break;
         const length = Math.abs(r.zStart - r.zEnd);
         const zMid = (r.zStart + r.zEnd) * 0.5;
@@ -1228,6 +1241,7 @@ export class WorldGenerator {
       }
 
       for (const lamp of chunk.lamps) {
+        if (lamp.smashed) continue;
         if (lampCount >= MAX_LAMPS) break;
         this.dummy.position.set(lamp.x, lamp.y - 0.2, lamp.z);
         this.dummy.rotation.set(0, lamp.side > 0 ? Math.PI : 0, 0);
@@ -1239,6 +1253,7 @@ export class WorldGenerator {
       }
 
       for (const tower of chunk.liftTowers) {
+        if (tower.smashed) continue;
         if (towerCount >= MAX_LIFT_TOWERS) break;
         this.dummy.position.set(tower.x, tower.y - 0.4, tower.z);
         this.dummy.rotation.set(0, 0, 0);
@@ -1250,6 +1265,7 @@ export class WorldGenerator {
       }
 
       for (const c of chunk.cannons) {
+        if (c.smashed) continue;
         if (cannonCount >= MAX_CANNONS) break;
         this.dummy.position.set(c.x, c.y - 0.1, c.z);
         this.dummy.rotation.set(0, c.rotY, 0);

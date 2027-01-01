@@ -13,6 +13,7 @@ import { AudioEngine } from '../audio/AudioEngine';
 import { InputManager } from '../input/InputManager';
 import { CameraRig } from './CameraRig';
 import { ChessSpotRig } from './ChessEasterEgg';
+import { FiretruckRig } from './FiretruckEasterEgg';
 import { getInstructorById, PHYSICS, STUDENT_TIERS, WORLD, ZONE_META } from './constants';
 import { ParticleSystem } from './ParticleSystem';
 import { InstructorRig, StudentKidRig, TetherRope } from './RiderModels';
@@ -44,6 +45,7 @@ export class GameEngine {
   private readonly studentKid: StudentKidRig;
   private readonly tetherRope: TetherRope;
   private readonly chessSpot: ChessSpotRig;
+  private readonly firetruck: FiretruckRig;
   private readonly particles: ParticleSystem;
   private readonly input: InputManager;
   private readonly audio: AudioEngine;
@@ -152,6 +154,8 @@ export class GameEngine {
   private hudEmitTimer = 0;
   private chessQuipCooldown = 0;
   private chessQuipIdx = 0;
+  private smashSoundCooldown = 0;
+  private smashCalloutCooldown = 0;
   private readonly chessSpotX = 120;
   private readonly chessSpotZ = 8;
   private chessSpotY = 22;
@@ -210,6 +214,7 @@ export class GameEngine {
     this.studentKid = new StudentKidRig(this.instructor.discipline);
     this.tetherRope = new TetherRope();
     this.chessSpot = new ChessSpotRig();
+    this.firetruck = new FiretruckRig();
     this.particles = new ParticleSystem();
 
     this.chessSpotY = 22;
@@ -220,6 +225,7 @@ export class GameEngine {
     this.scene.add(this.studentKid.root);
     this.scene.add(this.tetherRope.mesh);
     this.scene.add(this.chessSpot.root);
+    this.scene.add(this.firetruck.root);
     this.scene.add(this.particles.mesh);
 
     this.syncStudentVisibility();
@@ -263,6 +269,10 @@ export class GameEngine {
     return Boolean(this.instructor.isChessEasterEgg);
   }
 
+  private isFiretruckMode(): boolean {
+    return Boolean(this.instructor.isFiretruckEasterEgg);
+  }
+
   public setInstructor(id: string): void {
     const next = getInstructorById(id);
     this.instructor = next;
@@ -290,10 +300,12 @@ export class GameEngine {
 
   private syncStudentVisibility(): void {
     const chess = this.isChessMode();
+    const truck = this.isFiretruckMode();
     const showKid = this.gameMode === 'LESSON';
-    this.rider.root.visible = !chess;
-    this.studentKid.root.visible = showKid;
-    this.tetherRope.mesh.visible = showKid && !chess;
+    this.rider.root.visible = !chess && !truck;
+    this.firetruck.root.visible = truck;
+    this.studentKid.root.visible = showKid && !truck;
+    this.tetherRope.mesh.visible = showKid && !chess && !truck;
     this.chessSpot.setShowKidOpponent(chess && showKid);
   }
 
@@ -329,6 +341,10 @@ export class GameEngine {
     if (this.isChessMode()) {
       this.audio.setRunActive(false);
       this.emitCallout('♟️ DAMIAN GRA W SZACHY', 'DZISIAJ NIE ZJEŻDŻA • 0 KM/H', 'emerald');
+    } else if (this.isFiretruckMode()) {
+      this.audio.setRunActive(true);
+      this.emitCallout('🚒 ARTUR NA SYGNALE!', 'TARANUJE WSZYSTKO • 0 PKT', 'rose');
+      this.listeners.onZoneBanner(this.currentZone);
     } else {
       this.audio.setRunActive(true);
       this.listeners.onZoneBanner(this.currentZone);
@@ -459,6 +475,10 @@ export class GameEngine {
     this.rider.root.position.set(this.x, this.y, this.z);
     this.rider.spinGroup.rotation.set(0, 0, 0);
     this.rider.flipGroup.rotation.set(0, 0, 0);
+    this.firetruck.root.position.set(this.x, this.y, this.z);
+    this.firetruck.bodyGroup.rotation.set(0, 0, 0);
+    this.smashSoundCooldown = 0;
+    this.smashCalloutCooldown = 0;
 
     this.studentKid.root.position.set(this.kidX, this.kidY, this.kidZ);
     this.tetherRope.update(this.x, this.y + 0.85, this.z + 0.15, this.kidX, this.kidY + 0.55, this.kidZ - 0.15);
@@ -480,6 +500,7 @@ export class GameEngine {
         heightAboveGround: 0,
         boostActive: false,
         wipeout: false,
+        firetruck: this.isFiretruckMode(),
       });
     }
   }
@@ -568,6 +589,31 @@ export class GameEngine {
       return;
     }
 
+    if (this.isFiretruckMode()) {
+      const groundY = getTerrainHeight(0, 0);
+      this.x = 0;
+      this.y = groundY;
+      this.z = 0;
+      this.firetruck.root.position.set(0, groundY, 0);
+      getTerrainNormal(0, 0, this.surfaceNormal);
+      this.alignQuat.setFromUnitVectors(this.upAxis, this.surfaceNormal);
+      this.firetruck.root.quaternion.slerp(this.alignQuat, 1 - Math.exp(-8 * dt));
+      this.firetruck.bodyGroup.rotation.y = Math.PI + 0.56 + Math.sin(this.elapsedTime * 0.45) * 0.22;
+      this.firetruck.update({
+        dt,
+        time: this.elapsedTime,
+        speed: 0,
+        steer: 0,
+        inAir: false,
+      });
+
+      // Heroic 3/4 view showing full red firetruck, flashing lights, silver ladder & gray-haired Artur cleanly between UI panels!
+      this.cameraRig.camera.position.set(1.95, groundY + 3.1, 8.35);
+      this.cameraRig.camera.lookAt(1.1, groundY + 2.15, -0.2);
+      this.updateLightingAndAtmosphere(dt);
+      return;
+    }
+
     const sway = Math.sin(this.elapsedTime * 1.1) * 0.24;
     const groundY = getTerrainHeight(0, 0);
     this.x = 0;
@@ -629,6 +675,11 @@ export class GameEngine {
 
     if (this.isChessMode()) {
       this.stepChessEasterEgg(dt, input);
+      return;
+    }
+
+    if (this.isFiretruckMode()) {
+      this.stepFiretruckRun(dt, input);
       return;
     }
 
@@ -867,7 +918,253 @@ export class GameEngine {
       grinding: false,
       isPowder: false,
       boostActive: false,
+      fireSirenActive: false,
     });
+  }
+
+  private stepFiretruckRun(dt: number, input: ReturnType<InputManager['poll']>): void {
+    // Strictly zero-point Easter egg: Artur drives on the fire truck ladder with siren blazing, ramming ALL obstacles!
+    this.score = 0;
+    this.comboPoints = 0;
+    this.comboMultiplier = 1;
+    this.comboTimer = 0;
+    this.bestCombo = 0;
+    this.smashSoundCooldown = Math.max(0, this.smashSoundCooldown - dt);
+    this.smashCalloutCooldown = Math.max(0, this.smashCalloutCooldown - dt);
+
+    if (input.boostRequested && !this.boostActive && this.boostCharge >= 0.999) {
+      this.boostActive = true;
+      this.boostTimer = PHYSICS.BOOST_DURATION;
+      this.boostCharge = 0;
+      this.audio.playBoost();
+      this.cameraRig.triggerShake(0.2);
+      this.emitCallout('🚨 PEŁNA SYRENA!', 'ZERO HAMULCÓW • 0 PKT', 'rose');
+    }
+    if (this.boostActive) {
+      this.boostTimer -= dt;
+      if (this.boostTimer <= 0) {
+        this.boostActive = false;
+        this.boostTimer = 0;
+      }
+    }
+
+    this.distanceM = getDistanceAtZ(this.z);
+    const newZone = getZoneAtDistance(this.distanceM);
+    if (newZone !== this.currentZone) {
+      this.currentZone = newZone;
+      this.listeners.onZoneBanner(newZone);
+      this.addBoost(0.2);
+    }
+
+    const zoneMeta = ZONE_META[this.currentZone];
+    const maxSpeed =
+      (PHYSICS.BASE_MAX_SPEED + 4.5 + Math.min(7, this.distanceM * 0.002)) * zoneMeta.speedMult +
+      (this.boostActive ? PHYSICS.BOOST_SPEED_BONUS : 0);
+    const accel = this.boostActive ? 22 : 11.5;
+    this.speed = THREE.MathUtils.clamp(this.speed + accel * dt, 22, maxSpeed);
+
+    this.prevZ = this.z;
+    this.z -= this.speed * dt;
+    this.world.updateAroundPlayer(this.z);
+
+    // Responsive heavy arcade firetruck steering
+    this.vx += input.steer * (PHYSICS.LATERAL_ACCEL * 0.92) * dt;
+    this.vx *= Math.exp(-3.9 * dt);
+    this.vx = THREE.MathUtils.clamp(this.vx, -PHYSICS.MAX_LATERAL_SPEED, PHYSICS.MAX_LATERAL_SPEED);
+    const maxPlayX = WORLD.PLAYABLE_HALF_WIDTH - 1.4;
+    this.x = THREE.MathUtils.clamp(this.x + this.vx * dt, -maxPlayX, maxPlayX);
+
+    const terrainY = getTerrainHeight(this.x, this.z);
+    const kickerSample = this.world.sampleKickerAt(this.x, this.z);
+    const surfaceY = kickerSample ? Math.max(terrainY, kickerSample.y) : terrainY;
+    const slopeDropVel = this.speed * WORLD.SLOPE_TAN;
+
+    if (this.riderState === 'GROUND') {
+      if (input.actionJustReleased) {
+        const onKicker = Boolean(kickerSample && kickerSample.progress > 0.35);
+        const relVy = onKicker ? 12.2 : 7.6;
+        this.riderState = 'AIR';
+        this.vy = -slopeDropVel + relVy;
+        this.audio.playOllie(onKicker);
+        this.particles.emitBurst(this.x, surfaceY, this.z, 14, false);
+        if (onKicker) kickerSample!.kicker.launched = true;
+      } else if (kickerSample && kickerSample.progress >= 0.86 && !kickerSample.kicker.launched) {
+        kickerSample.kicker.launched = true;
+        this.riderState = 'AIR';
+        this.vy = -slopeDropVel + 12.4;
+        this.audio.playOllie(true);
+        this.particles.emitBurst(this.x, surfaceY, this.z, 16, false);
+        this.emitCallout('🚒 LATAJĄCY WÓZ!', 'BEZPUNKTOWY • 0 PKT', 'amber');
+      } else {
+        this.y = surfaceY;
+        this.vy = -slopeDropVel;
+      }
+    } else {
+      this.vy -= PHYSICS.GRAVITY * dt;
+      this.y += this.vy * dt;
+      if (this.y <= surfaceY) {
+        this.y = surfaceY;
+        this.vy = -slopeDropVel;
+        this.riderState = 'GROUND';
+        this.cameraRig.triggerShake(0.16);
+        this.particles.emitBurst(this.x, this.y, this.z, 20, false);
+      }
+    }
+
+    // Plow straight through EVERY obstacle on the piste (zero blocking, zero wipeout, zero points!)
+    this.checkFiretruckRamming();
+
+    // Update firetruck 3D visuals
+    this.carveVisual = THREE.MathUtils.lerp(this.carveVisual, input.steer, 1 - Math.exp(-9 * dt));
+    this.firetruck.root.position.set(this.x, this.y, this.z);
+    if (this.riderState === 'GROUND') {
+      getTerrainNormal(this.x, this.z, this.surfaceNormal);
+      this.alignQuat.setFromUnitVectors(this.upAxis, this.surfaceNormal);
+      this.firetruck.root.quaternion.slerp(this.alignQuat, 1 - Math.exp(-10 * dt));
+    }
+    this.firetruck.bodyGroup.rotation.y = -this.carveVisual * 0.28;
+    this.firetruck.update({
+      dt,
+      time: this.elapsedTime,
+      speed: this.speed,
+      steer: this.carveVisual,
+      inAir: this.riderState === 'AIR',
+    });
+
+    // Heavy tire snow spray
+    this.sprayCooldown -= dt;
+    if (this.riderState === 'GROUND' && this.sprayCooldown <= 0) {
+      this.sprayCooldown = 0.03;
+      this.particles.emitCarveSpray(this.x - 0.9, this.y, this.z + 1.35, input.steer, 0.95, true, this.boostActive);
+      this.particles.emitCarveSpray(this.x + 0.9, this.y, this.z + 1.35, input.steer, 0.95, true, this.boostActive);
+    }
+
+    this.cameraRig.update(
+      dt,
+      {
+        x: this.x,
+        y: this.y,
+        z: this.z,
+        speed: this.speed,
+        carveAmount: this.carveVisual,
+        heightAboveGround: Math.max(0, this.y - terrainY),
+        boostActive: this.boostActive,
+        wipeout: false,
+        firetruck: true,
+      },
+      this.elapsedTime
+    );
+
+    this.audio.updateContinuous({
+      speed: this.speed,
+      carveAbs: Math.abs(this.carveVisual),
+      onGround: this.riderState === 'GROUND',
+      inAir: this.riderState === 'AIR',
+      grinding: false,
+      isPowder: true,
+      boostActive: this.boostActive,
+      fireSirenActive: true,
+    });
+  }
+
+  private checkFiretruckRamming(): void {
+    let anySmashed = false;
+    const hitHalfW = 1.48;
+
+    const onSmash = (wx: number, wy: number, wz: number, headline: string, sparks: boolean) => {
+      anySmashed = true;
+      this.particles.emitBurst(wx, wy + 0.6, wz, 18, true);
+      if (sparks) this.particles.emitRailSparks(wx, wy + 0.7, wz, this.speed);
+      this.cameraRig.triggerShake(0.2);
+      this.addBoost(0.11);
+      if (this.smashSoundCooldown <= 0) {
+        this.smashSoundCooldown = 0.13;
+        this.audio.playTruckSmash();
+      }
+      if (this.smashCalloutCooldown <= 0) {
+        this.smashCalloutCooldown = 0.55;
+        this.emitCallout(headline, 'BEZPUNKTOWY • 0 PKT', 'rose');
+      }
+    };
+
+    for (const chunk of this.world.chunks) {
+      if (this.z > chunk.zStart + 5 || this.z < chunk.zEnd - 5) continue;
+
+      for (const obs of chunk.obstacles) {
+        if (obs.smashed) continue;
+        const dz = Math.abs(this.z - obs.z);
+        if (dz > 3.6) continue;
+        if (Math.abs(this.x - obs.x) < obs.radius + hitHalfW) {
+          obs.smashed = true;
+          const label =
+            obs.kind === 'tree'
+              ? '🌲 ŚWIERK ZMIECIONY!'
+              : obs.kind === 'iceSpire'
+                ? '🧊 KRYSZTAŁ ROZBITY!'
+                : '🪨 SKAŁA ROZTRZASKANA!';
+          onSmash(obs.x, obs.y, obs.z, label, obs.kind !== 'tree');
+        }
+      }
+
+      for (const cannon of chunk.cannons) {
+        if (cannon.smashed) continue;
+        if (Math.abs(this.z - cannon.z) < 3.4 && Math.abs(this.x - cannon.x) < 1.15 + hitHalfW) {
+          cannon.smashed = true;
+          onSmash(cannon.x, cannon.y, cannon.z, '❄️ ARMATKA ROZJECHANA!', true);
+        }
+      }
+
+      for (const lamp of chunk.lamps) {
+        if (lamp.smashed) continue;
+        if (Math.abs(this.z - lamp.z) < 3.2 && Math.abs(this.x - lamp.x) < 0.85 + hitHalfW) {
+          lamp.smashed = true;
+          onSmash(lamp.x, lamp.y, lamp.z, '💡 LATARNIA SKASOWANA!', true);
+        }
+      }
+
+      for (const tower of chunk.liftTowers) {
+        if (tower.smashed) continue;
+        if (Math.abs(this.z - tower.z) < 3.6 && Math.abs(this.x - tower.x) < 1.1 + hitHalfW) {
+          tower.smashed = true;
+          onSmash(tower.x, tower.y, tower.z, '🎿 SŁUP WYCIĄGU ZMIECIONY!', true);
+        }
+      }
+
+      for (const pole of chunk.slalomPoles) {
+        if (pole.smashed) continue;
+        if (Math.abs(this.z - pole.z) < 2.8 && Math.abs(this.x - pole.x) < 0.65 + hitHalfW) {
+          pole.smashed = true;
+          pole.resolved = true;
+          onSmash(pole.x, pole.y, pole.z, '🚩 TYCZKA ROZJECHANA!', false);
+        }
+      }
+
+      for (const rail of chunk.rails) {
+        if (rail.smashed) continue;
+        if (this.z <= rail.zStart + 1.5 && this.z >= rail.zEnd - 1.5 && Math.abs(this.x - rail.x) < rail.halfWidth + hitHalfW) {
+          rail.smashed = true;
+          onSmash(rail.x, rail.yStart, (rail.zStart + rail.zEnd) * 0.5, '🚧 PRZESZKODA SKASOWANA!', true);
+        }
+      }
+
+      for (const star of chunk.stars) {
+        if (star.collected) continue;
+        const d3 = Math.hypot(this.x - star.x, this.y + 2.4 - star.y, this.z - star.z);
+        if (d3 <= 3.4) {
+          star.collected = true;
+          this.particles.emitRailSparks(star.x, star.y, star.z, this.speed);
+          this.addBoost(0.2);
+          if (this.smashCalloutCooldown <= 0) {
+            this.smashCalloutCooldown = 0.55;
+            this.emitCallout('🚒 GWIAZDA ROZTRZASKANA!', 'BEZPUNKTOWY • 0 PKT', 'amber');
+          }
+        }
+      }
+    }
+
+    if (anySmashed) {
+      this.world.refreshInstances();
+    }
   }
 
   private addStudentXp(baseAmount: number): void {
@@ -1811,6 +2108,7 @@ export class GameEngine {
     this.studentKid.dispose();
     this.tetherRope.dispose();
     this.chessSpot.dispose();
+    this.firetruck.dispose();
     this.particles.dispose();
     this.renderer.dispose();
   }
