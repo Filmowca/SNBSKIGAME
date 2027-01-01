@@ -1,0 +1,26 @@
+{
+  "name": "Sielana Snow — 3D Ski & Snowboard",
+  "short_name": "Sielana Snow",
+  "description": "Zręcznościowa gra 3D szkoły Sielanaa — Marysia (snowboard), Karol (narty), lekcje z dzieckiem na lince i 6 losowych tras.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#474d61",
+  "theme_color": "#62687f",
+  "categories": ["games", "sports"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
