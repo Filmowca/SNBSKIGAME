@@ -82,18 +82,14 @@ export interface GameSnapshot {
   studentProgress: number;
 }
 
-export interface LeaderboardEntry {
-  id?: string;
-  nick: string;
+export interface RunHistoryEntry {
+  id: string;
   score: number;
-  maxCombo: number;
   distance: number;
+  bestCombo: number;
+  instructorName: string;
+  discipline: Discipline;
+  mode: GameMode;
+  studentLevel: number;
   createdAt: string;
-}
-
-export interface LeaderboardResponse {
-  month: string;
-  entries: LeaderboardEntry[];
-  source: 'remote' | 'local';
-  rank?: number | null;
 }

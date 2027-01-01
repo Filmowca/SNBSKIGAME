@@ -1,14 +1,13 @@
 import type {
   GameMode,
   GameSnapshot,
-  LeaderboardEntry,
-  LeaderboardResponse,
   QualityLevel,
+  RunHistoryEntry,
   TrickCallout,
   ZoneType,
 } from '../types';
 import { getInstructorById, INSTRUCTORS, ZONE_META } from '../game/constants';
-import { formatMonthLabel, LeaderboardService } from '../services/LeaderboardService';
+import { RunHistoryService, type RunHistorySummary } from '../services/RunHistoryService';
 
 export interface UIActions {
   onStartRun: () => void;
@@ -29,6 +28,16 @@ function formatNumber(n: number): string {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}.${mm} ${hh}:${min}`;
+}
+
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
@@ -42,7 +51,7 @@ export class UIManager {
   private readonly root: HTMLElement;
   private readonly speedLinesEl: HTMLElement;
   private readonly actions: UIActions;
-  private readonly leaderboardService: LeaderboardService;
+  private readonly historyService: RunHistoryService;
 
   // HUD elements
   private hudEl!: HTMLElement;
@@ -83,27 +92,23 @@ export class UIManager {
   private modeLessonBtn!: HTMLButtonElement;
   private modeSoloBtn!: HTMLButtonElement;
 
-  // Leaderboard & Wipeout
-  private startLbList!: HTMLElement;
-  private startLbMonth!: HTMLElement;
+  // Personal run history & Wipeout
+  private startBestEl!: HTMLElement;
+  private startHistoryList!: HTMLElement;
   private wipeoutScoreEl!: HTMLElement;
   private wipeoutDistEl!: HTMLElement;
   private wipeoutComboEl!: HTMLElement;
   private wipeoutReasonEl!: HTMLElement;
+  private wipeoutRecordBadge!: HTMLElement;
   private wipeoutStudentRow!: HTMLElement;
-  private wipeoutLbList!: HTMLElement;
-  private wipeoutLbMonth!: HTMLElement;
-  private nickInput!: HTMLInputElement;
-  private submitBtn!: HTMLButtonElement;
-  private submitFeedbackEl!: HTMLElement;
+  private wipeoutBestEl!: HTMLElement;
+  private wipeoutHistoryList!: HTMLElement;
 
   // Pause controls
   private qualityHighBtn!: HTMLButtonElement;
   private qualityLowBtn!: HTMLButtonElement;
   private mutePauseBtn!: HTMLButtonElement;
 
-  private lastFinalSnapshot: GameSnapshot | null = null;
-  private scoreSubmitted = false;
   private zoneBannerTimer: number | null = null;
   private selectedInstructorId: string;
   private selectedMode: GameMode;
@@ -111,7 +116,7 @@ export class UIManager {
   constructor(
     root: HTMLElement,
     speedLinesEl: HTMLElement,
-    leaderboardService: LeaderboardService,
+    historyService: RunHistoryService,
     actions: UIActions,
     initialMuted: boolean,
     initialQuality: QualityLevel,
@@ -120,7 +125,7 @@ export class UIManager {
   ) {
     this.root = root;
     this.speedLinesEl = speedLinesEl;
-    this.leaderboardService = leaderboardService;
+    this.historyService = historyService;
     this.actions = actions;
     this.selectedInstructorId = initialInstructorId;
     this.selectedMode = initialMode;
@@ -140,7 +145,7 @@ export class UIManager {
     document.addEventListener('fullscreenchange', this.updateFullscreenIcon);
 
     this.updateFullscreenIcon();
-    this.refreshLeaderboard();
+    this.renderHistory(this.historyService.getHistory());
   }
 
   private renderMarkup(): void {
@@ -149,7 +154,7 @@ export class UIManager {
         <div id="touch-dot" class="touch-dot"></div>
       </div>
 
-      <!-- IN-GAME ALPINE ACADEMY HUD -->
+      <!-- IN-GAME HUD -->
       <div id="hud" class="hud hidden">
         <div class="hud-left-stack">
           <div class="hud-top-left glass-pill">
@@ -165,7 +170,7 @@ export class UIManager {
           <div id="hud-student-pill" class="student-pill glass-pill hidden">
             <div class="student-pill-top">
               <span id="hud-student-dot" class="student-dot"></span>
-              <span id="hud-student-title" class="student-title">Biała Gwiazdka • Pług</span>
+              <span id="hud-student-title" class="student-title">Mój Pierwszy Raz • Pług</span>
             </div>
             <div class="student-bar-track">
               <div id="hud-student-fill" class="student-bar-fill"></div>
@@ -221,7 +226,6 @@ export class UIManager {
       <div id="start-overlay" class="overlay start-overlay">
         <div class="start-layout">
           <div class="start-hero-stage">
-            <!-- Sielana Double-Ring Circular Mountain Badge Header -->
             <div class="start-header-card panel">
               <div class="school-crest-row">
                 <svg class="school-crest" viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
@@ -240,7 +244,6 @@ export class UIManager {
               <p class="game-subtitle">Dawaj z nami na stok! 6 losowych tras • Wyciąg krzesełkowy • Tryb Lekcji z dzieckiem</p>
             </div>
 
-            <!-- 2 Instructors (Marysia & Karol) + Mode Selector + CTA -->
             <div class="start-bottom-card panel">
               <div class="selector-head">
                 <span class="selector-label">WYBIERZ INSTRUKTORA</span>
@@ -267,14 +270,14 @@ export class UIManager {
             </div>
           </div>
 
-          <!-- Right Column: Monthly Top 20 + Trick & Control Cheat Sheet -->
+          <!-- Right Column: Personal Score History -->
           <div class="start-right-col">
             <div class="start-board panel">
               <div class="board-header">
-                <h2>🏆 TABELA MIESIĄCA</h2>
-                <span id="start-lb-month" class="month-chip">...</span>
+                <h2>📊 TWOJE WYNIKI</h2>
+                <span id="start-best-chip" class="month-chip">REKORD: 0</span>
               </div>
-              <div id="start-lb-list" class="lb-list"></div>
+              <div id="start-history-list" class="lb-list"></div>
             </div>
 
             <div class="compact-controls panel">
@@ -308,7 +311,7 @@ export class UIManager {
         </div>
       </div>
 
-      <!-- WIPEOUT / LESSON SUMMARY OVERLAY -->
+      <!-- WIPEOUT / RUN SUMMARY OVERLAY -->
       <div id="wipeout-overlay" class="overlay hidden">
         <div class="wipeout-layout">
           <div class="wipeout-summary panel">
@@ -316,6 +319,9 @@ export class UIManager {
               <h2>KONIEC ZJAZDU!</h2>
               <span id="wipeout-reason" class="wipeout-reason">Gleba na stoku</span>
             </div>
+
+            <div id="wo-record-badge" class="wo-record-badge hidden">🏆 NOWY REKORD ŻYCIOWY!</div>
+
             <div class="stats-grid">
               <div class="stat-box">
                 <small>WYNIK</small>
@@ -333,22 +339,6 @@ export class UIManager {
 
             <div id="wo-student-row" class="wo-student-row hidden"></div>
 
-            <form id="score-form" class="score-form" data-ui-interactive="true">
-              <input
-                id="nick-input"
-                type="text"
-                minlength="2"
-                maxlength="16"
-                placeholder="Twój nick (2–16 znaków)"
-                autocomplete="nickname"
-                data-ui-interactive="true"
-              />
-              <button id="btn-save-score" class="secondary-btn" type="submit" data-ui-interactive="true">
-                Zapisz wynik
-              </button>
-            </form>
-            <div id="submit-feedback" class="submit-feedback"></div>
-
             <div class="wipeout-cta-row">
               <button id="btn-play-again" class="primary-btn big-cta" type="button" data-ui-interactive="true">
                 JEDŹ PONOWNIE
@@ -361,10 +351,10 @@ export class UIManager {
 
           <div class="wipeout-board panel">
             <div class="board-header">
-              <h2>🏆 TOP 20 MIESIĄCA</h2>
-              <span id="wo-lb-month" class="month-chip">...</span>
+              <h2>📊 HISTORIA PRZEJAZDÓW</h2>
+              <span id="wo-best-chip" class="month-chip">REKORD: 0</span>
             </div>
-            <div id="wo-lb-list" class="lb-list"></div>
+            <div id="wo-history-list" class="lb-list"></div>
           </div>
         </div>
       </div>
@@ -424,24 +414,20 @@ export class UIManager {
     this.modeLessonBtn = this.root.querySelector('#btn-mode-lesson')!;
     this.modeSoloBtn = this.root.querySelector('#btn-mode-solo')!;
 
-    this.startLbList = this.root.querySelector('#start-lb-list')!;
-    this.startLbMonth = this.root.querySelector('#start-lb-month')!;
+    this.startBestEl = this.root.querySelector('#start-best-chip')!;
+    this.startHistoryList = this.root.querySelector('#start-history-list')!;
     this.wipeoutScoreEl = this.root.querySelector('#wo-score')!;
     this.wipeoutDistEl = this.root.querySelector('#wo-dist')!;
     this.wipeoutComboEl = this.root.querySelector('#wo-combo')!;
     this.wipeoutReasonEl = this.root.querySelector('#wipeout-reason')!;
+    this.wipeoutRecordBadge = this.root.querySelector('#wo-record-badge')!;
     this.wipeoutStudentRow = this.root.querySelector('#wo-student-row')!;
-    this.wipeoutLbList = this.root.querySelector('#wo-lb-list')!;
-    this.wipeoutLbMonth = this.root.querySelector('#wo-lb-month')!;
-    this.nickInput = this.root.querySelector('#nick-input')!;
-    this.submitBtn = this.root.querySelector('#btn-save-score')!;
-    this.submitFeedbackEl = this.root.querySelector('#submit-feedback')!;
+    this.wipeoutBestEl = this.root.querySelector('#wo-best-chip')!;
+    this.wipeoutHistoryList = this.root.querySelector('#wo-history-list')!;
 
     this.qualityHighBtn = this.root.querySelector('#btn-qual-high')!;
     this.qualityLowBtn = this.root.querySelector('#btn-qual-low')!;
     this.mutePauseBtn = this.root.querySelector('#btn-pause-mute')!;
-
-    this.nickInput.value = this.leaderboardService.getSavedNick();
   }
 
   private renderRoster(): void {
@@ -533,94 +519,53 @@ export class UIManager {
     });
     this.root.querySelector('#btn-pause-menu')!.addEventListener('click', () => {
       this.actions.onMainMenu();
-      this.refreshLeaderboard();
+      this.renderHistory(this.historyService.getHistory());
     });
     this.root.querySelector('#btn-play-again')!.addEventListener('click', () => {
       this.actions.onRestartRun();
     });
     this.root.querySelector('#btn-wo-menu')!.addEventListener('click', () => {
       this.actions.onMainMenu();
-      this.refreshLeaderboard();
-    });
-
-    const form = this.root.querySelector('#score-form') as HTMLFormElement;
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      await this.handleScoreSubmit();
+      this.renderHistory(this.historyService.getHistory());
     });
   }
 
-  private async handleScoreSubmit(): Promise<void> {
-    if (this.scoreSubmitted || !this.lastFinalSnapshot) return;
-    const sanitized = this.leaderboardService.sanitizeNick(this.nickInput.value);
-    this.nickInput.value = sanitized;
+  private renderHistory(summary: RunHistorySummary): void {
+    const bestLabel = summary.bestRun
+      ? `REKORD: ${formatNumber(summary.bestRun.score)}`
+      : 'REKORD: —';
+    this.startBestEl.textContent = bestLabel;
+    this.wipeoutBestEl.textContent = bestLabel;
 
-    if (sanitized.length < 2) {
-      this.submitFeedbackEl.textContent = 'Wpisz nick (2–16 znaków: litery, cyfry, spacja, -, _).';
-      this.submitFeedbackEl.className = 'submit-feedback error';
-      return;
-    }
+    const bestId = summary.bestRun?.id ?? null;
 
-    this.submitBtn.disabled = true;
-    this.submitBtn.textContent = 'Zapisywanie...';
-    this.submitFeedbackEl.textContent = '';
-
-    try {
-      const result = await this.leaderboardService.submitScore({
-        nick: sanitized,
-        score: this.lastFinalSnapshot.score,
-        maxCombo: this.lastFinalSnapshot.bestCombo,
-        distance: this.lastFinalSnapshot.distanceM,
-      });
-      this.scoreSubmitted = true;
-      this.submitBtn.textContent = 'Zapisano ✓';
-      const rankMsg = result.rank ? `Miejsce #${result.rank} w tym miesiącu!` : 'Wynik zapisany!';
-      const modeNote = result.source === 'local' ? ' (tryb lokalny)' : '';
-      this.submitFeedbackEl.textContent = `${rankMsg}${modeNote}`;
-      this.submitFeedbackEl.className = 'submit-feedback success';
-      this.renderLeaderboard(result, result.rank ?? null);
-    } catch (err) {
-      this.submitBtn.disabled = false;
-      this.submitBtn.textContent = 'Zapisz wynik';
-      this.submitFeedbackEl.textContent = err instanceof Error ? err.message : 'Nie udało się zapisać wyniku.';
-      this.submitFeedbackEl.className = 'submit-feedback error';
-    }
-  }
-
-  public async refreshLeaderboard(): Promise<void> {
-    const res = await this.leaderboardService.fetchMonthlyLeaderboard();
-    this.renderLeaderboard(res, null);
-  }
-
-  private renderLeaderboard(res: LeaderboardResponse, highlightRank: number | null): void {
-    const label = formatMonthLabel(res.month) + (res.source === 'local' ? ' • Lokalnie' : '');
-    this.startLbMonth.textContent = label;
-    this.wipeoutLbMonth.textContent = label;
-
-    const buildRows = (entries: LeaderboardEntry[]) => {
-      if (entries.length === 0) {
-        return `<div class="lb-empty">Brak wyników w tym miesiącu. Bądź pierwszy!</div>`;
+    const buildRows = (runs: RunHistoryEntry[]) => {
+      if (runs.length === 0) {
+        return `<div class="lb-empty">Brak zapisanych przejazdów.<br/>Wskakuj na stok i pobij pierwszy rekord!</div>`;
       }
-      return entries
-        .map((entry, idx) => {
-          const rank = idx + 1;
-          const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
-          const isHighlight = highlightRank === rank ? ' highlight' : '';
+      return runs
+        .map((run) => {
+          const icon = run.discipline === 'SKI' ? '⛷️' : '🏂';
+          const modeTag = run.mode === 'LESSON' ? '🧒' : '⚡';
+          const isBest = run.id === bestId;
+          const isLatest = run.id === summary.latestId;
+          const badge = isBest ? '🏆' : `${icon}`;
+          const rowClass = isLatest ? ' highlight' : '';
           return `
-            <div class="lb-row${isHighlight}">
-              <span class="lb-rank">${medal}</span>
-              <span class="lb-nick">${escapeHtml(entry.nick)}</span>
-              <span class="lb-meta">${formatNumber(entry.distance)}m</span>
-              <span class="lb-score">${formatNumber(entry.score)}</span>
+            <div class="lb-row history-row${rowClass}">
+              <span class="lb-rank">${badge}</span>
+              <span class="lb-nick">${escapeHtml(run.instructorName)} ${modeTag} <small class="hist-date">${formatShortDate(run.createdAt)}</small></span>
+              <span class="lb-meta">${formatNumber(run.distance)}m</span>
+              <span class="lb-score">${formatNumber(run.score)}</span>
             </div>
           `;
         })
         .join('');
     };
 
-    const html = buildRows(res.entries);
-    this.startLbList.innerHTML = html;
-    this.wipeoutLbList.innerHTML = html;
+    const html = buildRows(summary.runs);
+    this.startHistoryList.innerHTML = html;
+    this.wipeoutHistoryList.innerHTML = html;
   }
 
   public setMuteVisual(muted: boolean): void {
@@ -675,7 +620,6 @@ export class UIManager {
       this.zoneBadgeEl.style.background = meta.bannerColor;
     }
 
-    // Student learning progress bar in LESSON mode
     const showStudent = snap.mode === 'LESSON';
     this.studentHudPill.classList.toggle('hidden', !showStudent);
     if (showStudent) {
@@ -712,12 +656,22 @@ export class UIManager {
   }
 
   public showWipeoutModal(snap: GameSnapshot): void {
-    this.lastFinalSnapshot = snap;
-    this.scoreSubmitted = false;
+    const inst = getInstructorById(snap.instructorId);
+    const summary = this.historyService.recordRun({
+      score: snap.score,
+      distance: snap.distanceM,
+      bestCombo: snap.bestCombo,
+      instructorName: inst.name,
+      discipline: snap.discipline,
+      mode: snap.mode,
+      studentLevel: snap.studentLevel,
+    });
+
     this.wipeoutScoreEl.textContent = formatNumber(snap.score);
     this.wipeoutDistEl.textContent = `${formatNumber(snap.distanceM)} m`;
     this.wipeoutComboEl.textContent = formatNumber(snap.bestCombo);
     this.wipeoutReasonEl.textContent = snap.wipeoutReason || 'Koniec przejazdu';
+    this.wipeoutRecordBadge.classList.toggle('hidden', !summary.isNewRecord);
 
     if (snap.mode === 'LESSON') {
       this.wipeoutStudentRow.classList.remove('hidden');
@@ -729,13 +683,8 @@ export class UIManager {
       this.wipeoutStudentRow.classList.add('hidden');
     }
 
-    this.submitBtn.disabled = false;
-    this.submitBtn.textContent = 'Zapisz wynik';
-    this.submitFeedbackEl.textContent = '';
-    this.submitFeedbackEl.className = 'submit-feedback';
-    this.nickInput.value = this.leaderboardService.getSavedNick();
+    this.renderHistory(summary);
     this.wipeoutOverlay.classList.remove('hidden');
-    this.refreshLeaderboard();
   }
 
   public showCallout(callout: TrickCallout): void {
@@ -797,9 +746,7 @@ export class UIManager {
         const orient = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
         return orient?.lock?.('landscape');
       })
-      .catch(() => {
-        // Ignore on browsers that disallow fullscreen or orientation lock (e.g. iOS Safari non-PWA)
-      });
+      .catch(() => {});
   }
 
   private toggleFullscreen(): void {

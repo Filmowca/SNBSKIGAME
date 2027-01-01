@@ -2,7 +2,7 @@ import './style.css';
 import { AudioEngine } from './audio/AudioEngine';
 import { GameEngine } from './game/GameEngine';
 import { InputManager } from './input/InputManager';
-import { LeaderboardService } from './services/LeaderboardService';
+import { RunHistoryService } from './services/RunHistoryService';
 import { UIManager } from './ui/UIManager';
 
 function registerServiceWorker(): void {
@@ -22,7 +22,7 @@ function bootstrap(): void {
   const uiRoot = document.getElementById('ui-root')!;
 
   const audio = new AudioEngine();
-  const leaderboardService = new LeaderboardService();
+  const historyService = new RunHistoryService();
 
   let engine: GameEngine;
   let ui: UIManager;
@@ -48,7 +48,7 @@ function bootstrap(): void {
   ui = new UIManager(
     uiRoot,
     speedLinesEl,
-    leaderboardService,
+    historyService,
     {
       onStartRun: () => engine.startRun(),
       onRestartRun: () => engine.startRun(),
