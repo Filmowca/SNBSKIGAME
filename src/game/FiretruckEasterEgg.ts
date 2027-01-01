@@ -46,6 +46,7 @@ export class FiretruckRig {
   private readonly arturRoot = new THREE.Group();
   private readonly arturTorso = new THREE.Group();
   private readonly arturRightArm = new THREE.Group();
+  private readonly arturHairMane = new THREE.Group();
   private readonly textures: THREE.Texture[] = [];
 
   private wheelSpin = 0;
@@ -330,147 +331,301 @@ export class FiretruckRig {
     const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f1218, roughness: 0.6, flatShading: true });
     const gloveMat = new THREE.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.7, flatShading: true });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xebbca2, roughness: 0.58, flatShading: true });
-    const grayHairMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.72, flatShading: true });
-    const grayHairShade = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.76, flatShading: true });
+    const grayHairMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.65, flatShading: true });
+    const grayHairShade = new THREE.MeshStandardMaterial({ color: 0xa4b0bf, roughness: 0.72, flatShading: true });
+    const mustacheMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6, flatShading: true });
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
 
-    // Firefighter turnout trousers with neon-yellow & silver ankle stripes
+    // Powerful muscular legs in firefighter turnout trousers with hi-vis yellow & silver bands
     for (const side of [-1, 1] as const) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.62, 8), turnoutMat);
-      leg.position.set(side * 0.15, 0.32, 0);
-      leg.castShadow = true;
-      this.arturRoot.add(leg);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.132, 0.36, 9), turnoutMat);
+      thigh.position.set(side * 0.175, 0.47, 0);
+      thigh.castShadow = true;
+      this.arturRoot.add(thigh);
 
-      const legStripeY = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.12, 0.09, 8), hiVisYellow);
-      legStripeY.position.set(side * 0.15, 0.2, 0);
+      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.125, 0.32, 9), turnoutMat);
+      calf.position.set(side * 0.175, 0.2, 0);
+      calf.castShadow = true;
+      this.arturRoot.add(calf);
+
+      const legStripeY = new THREE.Mesh(new THREE.CylinderGeometry(0.136, 0.134, 0.095, 9), hiVisYellow);
+      legStripeY.position.set(side * 0.175, 0.21, 0);
       this.arturRoot.add(legStripeY);
 
-      const legStripeS = new THREE.Mesh(new THREE.CylinderGeometry(0.121, 0.121, 0.035, 8), reflectiveSilver);
-      legStripeS.position.set(side * 0.15, 0.2, 0);
+      const legStripeS = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.138, 0.036, 9), reflectiveSilver);
+      legStripeS.position.set(side * 0.175, 0.21, 0);
       this.arturRoot.add(legStripeS);
 
-      // Heavy black firefighter boot with yellow toe trim braced on ladder rung
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.26), bootMat);
-      boot.position.set(side * 0.15, 0.04, -0.04);
+      // Heavy black firefighter boot braced wide on the ladder rung
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.15, 0.28), bootMat);
+      boot.position.set(side * 0.175, 0.04, -0.04);
       this.arturRoot.add(boot);
     }
 
-    // Torso (firefighter turnout coat with unmistakable hi-vis yellow + reflective silver bands)
+    // Heroic V-taper ultra-muscular torso (broad shoulders, sculpted chest, tapered waist!)
     this.arturTorso.position.set(0, 0.64, 0);
     this.arturRoot.add(this.arturTorso);
 
-    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.62, 10), turnoutMat);
-    coat.scale.set(1.16, 1, 0.82);
-    coat.position.set(0, 0.3, 0);
+    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.215, 0.68, 10), turnoutMat);
+    coat.scale.set(1.22, 1, 0.84);
+    coat.position.set(0, 0.33, 0);
     coat.castShadow = true;
     this.arturTorso.add(coat);
 
-    // Lower hem & chest hi-vis firefighter stripes (visible 360° from front AND behind!)
-    for (const bandY of [0.12, 0.36]) {
-      const yBand = new THREE.Mesh(new THREE.CylinderGeometry(0.228, 0.232, 0.095, 10), hiVisYellow);
-      yBand.scale.set(1.17, 1, 0.84);
-      yBand.position.set(0, bandY, 0);
-      this.arturTorso.add(yBand);
+    // Sculpted muscular pectorals & broad upper back / lats
+    for (const side of [-1, 1] as const) {
+      const pec = new THREE.Mesh(new THREE.SphereGeometry(0.175, 9, 8), turnoutMat);
+      pec.scale.set(1.15, 0.92, 0.78);
+      pec.position.set(side * 0.15, 0.48, -0.15);
+      pec.castShadow = true;
+      this.arturTorso.add(pec);
 
-      const sBand = new THREE.Mesh(new THREE.CylinderGeometry(0.234, 0.236, 0.036, 10), reflectiveSilver);
-      sBand.scale.set(1.175, 1, 0.845);
-      sBand.position.set(0, bandY, 0);
-      this.arturTorso.add(sBand);
+      const lat = new THREE.Mesh(new THREE.SphereGeometry(0.185, 9, 8), turnoutMat);
+      lat.scale.set(1.15, 1.05, 0.75);
+      lat.position.set(side * 0.17, 0.48, 0.13);
+      lat.castShadow = true;
+      this.arturTorso.add(lat);
     }
 
+    // Massive trapezius muscles rising into the protective firefighter collar
+    const traps = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.32, 0.16, 10), turnoutMat);
+    traps.scale.set(1.18, 1, 0.82);
+    traps.position.set(0, 0.68, 0);
+    this.arturTorso.add(traps);
+
+    // Bold hi-vis firefighter stripes hugging the muscular waist & broad chest (360° visibility)
+    const waistY = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.23, 0.095, 10), hiVisYellow);
+    waistY.scale.set(1.21, 1, 0.86);
+    waistY.position.set(0, 0.13, 0);
+    this.arturTorso.add(waistY);
+
+    const waistS = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.235, 0.036, 10), reflectiveSilver);
+    waistS.scale.set(1.215, 1, 0.865);
+    waistS.position.set(0, 0.13, 0);
+    this.arturTorso.add(waistS);
+
+    const chestY = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.295, 0.095, 10), hiVisYellow);
+    chestY.scale.set(1.22, 1, 0.88);
+    chestY.position.set(0, 0.39, 0);
+    this.arturTorso.add(chestY);
+
+    const chestS = new THREE.Mesh(new THREE.CylinderGeometry(0.332, 0.302, 0.036, 10), reflectiveSilver);
+    chestS.scale.set(1.225, 1, 0.885);
+    chestS.position.set(0, 0.39, 0);
+    this.arturTorso.add(chestS);
+
     // High protective firefighter collar
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.12, 10), turnoutMat);
-    collar.position.set(0, 0.62, 0);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.185, 0.12, 10), turnoutMat);
+    collar.position.set(0, 0.74, 0);
     this.arturTorso.add(collar);
 
-    // Left arm gripping the ladder side handrail tightly
+    // Massive Left Arm (boulder deltoid + bulging bicep + strong forearm gripping ladder rail!)
     const leftArm = new THREE.Group();
-    leftArm.position.set(-0.26, 0.52, 0);
-    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.068, 0.5, 8), turnoutMat);
-    lSleeve.position.set(-0.08, -0.2, -0.06);
-    lSleeve.rotation.z = -0.32;
-    lSleeve.rotation.x = 0.28;
-    lSleeve.castShadow = true;
-    leftArm.add(lSleeve);
-    const lCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.07, 8), hiVisYellow);
-    lCuff.position.set(-0.13, -0.34, -0.1);
-    lCuff.rotation.z = -0.32;
-    lCuff.rotation.x = 0.28;
+    leftArm.position.set(-0.42, 0.56, 0);
+    const lDelt = new THREE.Mesh(new THREE.SphereGeometry(0.155, 9, 8), turnoutMat);
+    lDelt.castShadow = true;
+    leftArm.add(lDelt);
+    const lBicep = new THREE.Mesh(new THREE.SphereGeometry(0.13, 9, 8), turnoutMat);
+    lBicep.scale.set(0.95, 1.35, 0.98);
+    lBicep.position.set(-0.07, -0.17, -0.04);
+    lBicep.rotation.z = -0.22;
+    lBicep.castShadow = true;
+    leftArm.add(lBicep);
+    const lFore = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.084, 0.32, 8), turnoutMat);
+    lFore.position.set(-0.13, -0.37, -0.11);
+    lFore.rotation.z = -0.16;
+    lFore.rotation.x = 0.32;
+    lFore.castShadow = true;
+    leftArm.add(lFore);
+    const lCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.09, 0.075, 8), hiVisYellow);
+    lCuff.position.set(-0.145, -0.44, -0.14);
+    lCuff.rotation.z = -0.16;
+    lCuff.rotation.x = 0.32;
     leftArm.add(lCuff);
-    const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.062, 7, 6), gloveMat);
-    lGlove.position.set(-0.16, -0.44, -0.14);
+    const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.078, 7, 6), gloveMat);
+    lGlove.position.set(-0.16, -0.53, -0.17);
     leftArm.add(lGlove);
     this.arturTorso.add(leftArm);
 
-    // Right arm raised heroically waving / directing traffic on the ladder!
-    this.arturRightArm.position.set(0.26, 0.52, 0);
-    const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.068, 0.5, 8), turnoutMat);
-    rSleeve.position.set(0.1, 0.18, -0.06);
-    rSleeve.rotation.z = -0.46;
-    rSleeve.rotation.x = 0.2;
-    rSleeve.castShadow = true;
-    this.arturRightArm.add(rSleeve);
-    const rCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.07, 8), hiVisYellow);
-    rCuff.position.set(0.17, 0.31, -0.1);
-    rCuff.rotation.z = -0.46;
-    rCuff.rotation.x = 0.2;
+    // Massive Right Arm raised in a heroic flexed wave on top of the ladder!
+    this.arturRightArm.position.set(0.42, 0.56, 0);
+    const rDelt = new THREE.Mesh(new THREE.SphereGeometry(0.155, 9, 8), turnoutMat);
+    rDelt.castShadow = true;
+    this.arturRightArm.add(rDelt);
+    const rBicep = new THREE.Mesh(new THREE.SphereGeometry(0.135, 9, 8), turnoutMat);
+    rBicep.scale.set(1.25, 0.96, 0.98);
+    rBicep.position.set(0.16, 0.08, -0.04);
+    rBicep.rotation.z = 0.38;
+    rBicep.castShadow = true;
+    this.arturRightArm.add(rBicep);
+    const rFore = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.086, 0.32, 8), turnoutMat);
+    rFore.position.set(0.29, 0.28, -0.09);
+    rFore.rotation.z = -0.12;
+    rFore.rotation.x = 0.22;
+    rFore.castShadow = true;
+    this.arturRightArm.add(rFore);
+    const rCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.09, 0.075, 8), hiVisYellow);
+    rCuff.position.set(0.3, 0.35, -0.11);
+    rCuff.rotation.z = -0.12;
+    rCuff.rotation.x = 0.22;
     this.arturRightArm.add(rCuff);
-    const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.062, 7, 6), gloveMat);
-    rGlove.position.set(0.22, 0.42, -0.12);
+    const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.082, 7, 6), gloveMat);
+    rGlove.position.set(0.31, 0.46, -0.13);
     this.arturRightArm.add(rGlove);
     this.arturTorso.add(this.arturRightArm);
 
-    // Head with unmistakable lush SILVER-GRAY HAIR ("siwe włosy") visible from every angle!
+    // Head with LONG FLOWING SILVER HAIR & ELEGANT GROOMED BEARD + MUSTACHE!
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.72, -0.02);
+    headGroup.position.set(0, 0.82, -0.02);
     this.arturTorso.add(headGroup);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), skinMat);
-    head.scale.set(0.95, 1.05, 0.96);
-    head.position.set(0, 0.11, 0);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 10), skinMat);
+    head.scale.set(0.96, 1.06, 0.96);
+    head.position.set(0, 0.12, 0);
     head.castShadow = true;
     headGroup.add(head);
 
-    // Eyes & friendly gray mustache (facing forward -Z!)
+    // Eyes & strong silver eyebrows (facing forward -Z!)
     for (const side of [-1, 1] as const) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 5), eyeMat);
-      eye.position.set(side * 0.046, 0.125, -0.128);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), eyeMat);
+      eye.position.set(side * 0.048, 0.145, -0.138);
       headGroup.add(eye);
 
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.014, 0.014), grayHairShade);
-      brow.position.set(side * 0.046, 0.155, -0.128);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.018, 0.018), grayHairShade);
+      brow.position.set(side * 0.048, 0.178, -0.138);
+      brow.rotation.z = side * -0.08;
       headGroup.add(brow);
     }
-    const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.026, 0.024), grayHairMat);
-    mustache.position.set(0, 0.072, -0.132);
-    headGroup.add(mustache);
 
-    // Full head of silver-gray hair (crown + swept-back top + sides + back nape so chase cam sees gray hair!)
+    // Elegant, well-groomed silver-gray full beard sculpting the jaw & chin cleanly
+    const beardJaw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.152, 0.112, 0.14, 10, 1, false, Math.PI * 0.48, Math.PI * 1.04),
+      grayHairShade
+    );
+    beardJaw.position.set(0, 0.042, -0.015);
+    beardJaw.castShadow = true;
+    headGroup.add(beardJaw);
+
+    const beardChin = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.145, 7), grayHairMat);
+    beardChin.rotation.x = Math.PI;
+    beardChin.scale.set(1.05, 1, 0.72);
+    beardChin.position.set(0, -0.028, -0.085);
+    beardChin.castShadow = true;
+    headGroup.add(beardChin);
+
+    // Refined sculpted silver-white mustache with neat tapered wings over the beard!
+    for (const side of [-1, 1] as const) {
+      const stacheWing = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.032, 0.032), mustacheMat);
+      stacheWing.position.set(side * 0.036, 0.082, -0.148);
+      stacheWing.rotation.z = side * -0.24;
+      stacheWing.rotation.y = side * 0.2;
+      headGroup.add(stacheWing);
+    }
+    const stacheCenter = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.03, 0.034), mustacheMat);
+    stacheCenter.position.set(0, 0.088, -0.154);
+    headGroup.add(stacheCenter);
+
+    // Full silver-gray crown + swept-back top volume
     const hairCrown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
       grayHairMat
     );
-    hairCrown.position.set(0, 0.145, 0.012);
-    hairCrown.rotation.x = 0.24;
+    hairCrown.position.set(0, 0.155, 0.012);
+    hairCrown.rotation.x = 0.22;
     hairCrown.castShadow = true;
     headGroup.add(hairCrown);
 
-    // Swept-back windblown silver top wave
-    const hairWave = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.095, 0.26), grayHairMat);
-    hairWave.position.set(0, 0.245, 0.02);
-    hairWave.rotation.x = 0.16;
-    hairWave.castShadow = true;
-    headGroup.add(hairWave);
+    const hairTopWave = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.095, 0.28), grayHairMat);
+    hairTopWave.position.set(0, 0.26, 0.03);
+    hairTopWave.rotation.x = 0.18;
+    hairTopWave.castShadow = true;
+    headGroup.add(hairTopWave);
 
-    // Back & side silver hair volume so gray hair is super clear from the rear chase cam!
-    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.18, 0.14), grayHairShade);
-    hairBack.position.set(0, 0.13, 0.095);
-    headGroup.add(hairBack);
+    // LONG FLOWING SILVER MANE cascading past his broad shoulders & streaming back in the wind!
+    this.arturHairMane.position.set(0, 0.18, 0.04);
+    headGroup.add(this.arturHairMane);
 
-    for (const side of [-1, 1] as const) {
-      const sideHair = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.14, 0.18), grayHairShade);
-      sideHair.position.set(side * 0.132, 0.14, 0.02);
-      headGroup.add(sideHair);
+    const strandDefs: Array<{ pts: Array<[number, number, number]>; r: number; mat: THREE.Material }> = [
+      // Center-back long flowing silver locks
+      {
+        pts: [
+          [0, 0.05, 0.08],
+          [0, -0.16, 0.18],
+          [0.02, -0.4, 0.25],
+          [-0.01, -0.62, 0.3],
+        ],
+        r: 0.068,
+        mat: grayHairMat,
+      },
+      // Left & right back mane locks
+      {
+        pts: [
+          [-0.09, 0.04, 0.07],
+          [-0.14, -0.18, 0.17],
+          [-0.16, -0.42, 0.23],
+          [-0.18, -0.6, 0.28],
+        ],
+        r: 0.062,
+        mat: grayHairShade,
+      },
+      {
+        pts: [
+          [0.09, 0.04, 0.07],
+          [0.14, -0.18, 0.17],
+          [0.16, -0.42, 0.23],
+          [0.18, -0.6, 0.28],
+        ],
+        r: 0.062,
+        mat: grayHairShade,
+      },
+      // Outer shoulder-framing long flowing silver strands (visible from front Start Screen too!)
+      {
+        pts: [
+          [-0.14, 0.02, 0.0],
+          [-0.22, -0.16, 0.05],
+          [-0.26, -0.36, 0.11],
+          [-0.28, -0.52, 0.15],
+        ],
+        r: 0.054,
+        mat: grayHairMat,
+      },
+      {
+        pts: [
+          [0.14, 0.02, 0.0],
+          [0.22, -0.16, 0.05],
+          [0.26, -0.36, 0.11],
+          [0.28, -0.52, 0.15],
+        ],
+        r: 0.054,
+        mat: grayHairMat,
+      },
+      // Front-side swept silver locks framing his cheeks & beard
+      {
+        pts: [
+          [-0.135, 0.03, -0.04],
+          [-0.18, -0.12, -0.05],
+          [-0.22, -0.28, -0.02],
+        ],
+        r: 0.042,
+        mat: mustacheMat,
+      },
+      {
+        pts: [
+          [0.135, 0.03, -0.04],
+          [0.18, -0.12, -0.05],
+          [0.22, -0.28, -0.02],
+        ],
+        r: 0.042,
+        mat: mustacheMat,
+      },
+    ];
+
+    for (const s of strandDefs) {
+      const curve = new THREE.CatmullRomCurve3(s.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      const geo = new THREE.TubeGeometry(curve, 10, s.r, 6, false);
+      const mesh = new THREE.Mesh(geo, s.mat);
+      mesh.castShadow = true;
+      this.arturHairMane.add(mesh);
     }
   }
 
@@ -498,13 +653,16 @@ export class FiretruckRig {
       1 - Math.exp(-8 * dt)
     );
 
-    // Artur leans into turns & waves enthusiastically on the ladder!
+    // Artur leans into turns, waves enthusiastically & his long silver mane flows dynamically in the wind!
     this.arturTorso.rotation.z = THREE.MathUtils.lerp(
       this.arturTorso.rotation.z,
       -steer * 0.24,
       1 - Math.exp(-10 * dt)
     );
-    this.arturRightArm.rotation.z = Math.sin(time * 6.5) * 0.24;
+    this.arturRightArm.rotation.z = Math.sin(time * 6.5) * 0.22;
+    const windLift = Math.min(0.45, speed * 0.012);
+    this.arturHairMane.rotation.x = windLift + Math.sin(time * 9.5) * (0.04 + windLift * 0.18);
+    this.arturHairMane.rotation.z = Math.sin(time * 5.2) * 0.06 - steer * 0.18;
 
     // Flashing alternating Blue / Red emergency strobe lightbar!
     const strobePhase = Math.floor(time / 0.22) % 2;
