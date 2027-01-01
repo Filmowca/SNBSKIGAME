@@ -57,6 +57,7 @@ export class UIManager {
   private studentDotEl!: HTMLElement;
   private studentTitleEl!: HTMLElement;
   private studentBarFillEl!: HTMLElement;
+  private fullscreenHudBtn!: HTMLButtonElement;
   private muteHudBtn!: HTMLButtonElement;
   private boostBtn!: HTMLButtonElement;
   private boostFillEl!: HTMLElement;
@@ -135,7 +136,10 @@ export class UIManager {
 
     window.addEventListener('resize', this.updateOrientationLock);
     window.addEventListener('orientationchange', this.updateOrientationLock);
+    window.visualViewport?.addEventListener('resize', this.updateOrientationLock);
+    document.addEventListener('fullscreenchange', this.updateFullscreenIcon);
 
+    this.updateFullscreenIcon();
     this.refreshLeaderboard();
   }
 
@@ -181,6 +185,7 @@ export class UIManager {
         </div>
 
         <div class="hud-top-right">
+          <button id="btn-hud-fs" class="icon-btn glass-pill" type="button" aria-label="Pełny ekran" data-ui-interactive="true"></button>
           <button id="btn-hud-mute" class="icon-btn glass-pill" type="button" aria-label="Wycisz dźwięk" data-ui-interactive="true"></button>
           <button id="btn-hud-pause" class="icon-btn glass-pill" type="button" aria-label="Pauza" data-ui-interactive="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
@@ -395,6 +400,7 @@ export class UIManager {
     this.studentDotEl = this.root.querySelector('#hud-student-dot')!;
     this.studentTitleEl = this.root.querySelector('#hud-student-title')!;
     this.studentBarFillEl = this.root.querySelector('#hud-student-fill')!;
+    this.fullscreenHudBtn = this.root.querySelector('#btn-hud-fs')!;
     this.muteHudBtn = this.root.querySelector('#btn-hud-mute')!;
     this.boostBtn = this.root.querySelector('#btn-boost')!;
     this.boostFillEl = this.root.querySelector('#boost-fill')!;
@@ -489,7 +495,11 @@ export class UIManager {
     });
 
     this.root.querySelector('#btn-start-play')!.addEventListener('click', () => {
+      this.tryEnterMobileFullscreen();
       this.actions.onStartRun();
+    });
+    this.fullscreenHudBtn.addEventListener('click', () => {
+      this.toggleFullscreen();
     });
     this.root.querySelector('#btn-hud-pause')!.addEventListener('click', () => {
       this.actions.onPause();
@@ -761,12 +771,69 @@ export class UIManager {
     }, 2400);
   }
 
+  private isFullscreenSupported(): boolean {
+    const doc = document as Document & { webkitFullscreenEnabled?: boolean };
+    return Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled);
+  }
+
+  private isInFullscreen(): boolean {
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+  }
+
+  private tryEnterMobileFullscreen(): void {
+    const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    if (!isTouch || this.isInFullscreen() || !this.isFullscreenSupported()) return;
+    this.requestFullscreenAndLock();
+  }
+
+  private requestFullscreenAndLock(): void {
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const req = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.();
+    Promise.resolve(req)
+      .then(() => {
+        const orient = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+        return orient?.lock?.('landscape');
+      })
+      .catch(() => {
+        // Ignore on browsers that disallow fullscreen or orientation lock (e.g. iOS Safari non-PWA)
+      });
+  }
+
+  private toggleFullscreen(): void {
+    if (!this.isFullscreenSupported()) return;
+    if (this.isInFullscreen()) {
+      const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> | void };
+      const exit = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
+      Promise.resolve(exit).catch(() => {});
+    } else {
+      this.requestFullscreenAndLock();
+    }
+  }
+
+  private updateFullscreenIcon = (): void => {
+    if (!this.isFullscreenSupported()) {
+      this.fullscreenHudBtn.classList.add('hidden');
+      return;
+    }
+    this.fullscreenHudBtn.classList.remove('hidden');
+    const active = this.isInFullscreen();
+    this.fullscreenHudBtn.innerHTML = active
+      ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`
+      : `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+  };
+
   private updateOrientationLock = (): void => {
-    const isPortrait = window.innerHeight > window.innerWidth;
+    const vv = window.visualViewport;
+    const w = vv ? vv.width : window.innerWidth;
+    const h = vv ? vv.height : window.innerHeight;
+    const isPortrait = h > w;
     const isCoarsePointer =
       window.matchMedia('(pointer: coarse)').matches ||
       'ontouchstart' in window ||
-      window.innerWidth <= 920;
+      w <= 920;
     const shouldBlock = isPortrait && isCoarsePointer;
     this.rotateOverlay.classList.toggle('hidden', !shouldBlock);
   };
@@ -774,5 +841,7 @@ export class UIManager {
   public dispose(): void {
     window.removeEventListener('resize', this.updateOrientationLock);
     window.removeEventListener('orientationchange', this.updateOrientationLock);
+    window.visualViewport?.removeEventListener('resize', this.updateOrientationLock);
+    document.removeEventListener('fullscreenchange', this.updateFullscreenIcon);
   }
 }

@@ -34,7 +34,11 @@ body,
   margin: 0;
   padding: 0;
   width: 100%;
+  width: 100dvw;
   height: 100%;
+  height: 100dvh;
+  position: fixed;
+  inset: 0;
   overflow: hidden;
   overscroll-behavior: none;
   background: #0b192c;
@@ -1157,17 +1161,31 @@ body,
   100% { transform: rotate(0deg); }
 }
 
-/* Compact mobile landscape tuning (phones in horizontal orientation) */
-@media (max-height: 480px), (max-width: 920px) {
+/* Compact mobile landscape tuning (phones in horizontal orientation, e.g. 667x375 / 844x390 / 915x412) */
+@media (max-height: 500px), (max-width: 920px) {
+  .overlay {
+    padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) calc(8px + var(--safe-bottom))
+      calc(12px + var(--safe-left));
+  }
+  .start-layout {
+    gap: 10px;
+    max-height: 100%;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 0.58fr);
+  }
   .start-header-card {
-    padding: 7px 11px;
+    padding: 6px 10px;
+    border-radius: 13px;
   }
   .school-crest {
     width: 28px;
     height: 28px;
   }
+  .brand-tag {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
   .game-title {
-    font-size: 20px;
+    font-size: 19px;
   }
   .game-subtitle {
     display: none;
@@ -1175,15 +1193,39 @@ body,
   .start-bottom-card {
     padding: 7px 10px;
     gap: 5px;
+    border-radius: 14px;
   }
-  .roster-card {
-    padding: 4px 2px;
+  .selector-label {
+    font-size: 9px;
   }
-  .rc-name {
-    font-size: 11px;
+  .instructor-bio {
+    font-size: 9.5px;
+  }
+  .roster-card.wide {
+    padding: 6px 8px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+  .roster-card.wide .rc-swatch {
+    width: 6px;
+    height: 18px;
+  }
+  .roster-card.wide .rc-name {
+    font-size: 12.5px;
+  }
+  .roster-card.wide .rc-type {
+    font-size: 10px;
+  }
+  .mode-and-cta {
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 6px;
   }
   .mode-btn {
     padding: 5px 6px;
+    border-radius: 10px;
+  }
+  .mode-btn span {
+    font-size: 11px;
   }
   .mode-btn small {
     display: none;
@@ -1191,38 +1233,149 @@ body,
   .compact-controls {
     display: none;
   }
+  .start-board,
+  .wipeout-board {
+    padding: 9px 10px;
+    border-radius: 14px;
+  }
+  .board-header {
+    margin-bottom: 5px;
+  }
+  .board-header h2 {
+    font-size: 12px;
+  }
+  .month-chip {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+  .lb-row {
+    padding: 3.5px 6px;
+    font-size: 10.5px;
+    grid-template-columns: 26px 1fr auto auto;
+    gap: 4px;
+  }
+  .lb-meta {
+    font-size: 9.5px;
+  }
   .primary-btn {
-    padding: 9px 14px;
+    padding: 8px 12px;
+    font-size: 13px;
+    border-radius: 11px;
+  }
+  .primary-btn.big-cta {
+    padding: 9px 12px;
+    font-size: 13.5px;
+  }
+  .secondary-btn {
+    padding: 7px 11px;
+    font-size: 11.5px;
+    border-radius: 10px;
+  }
+  /* Compact Wipeout modal so all buttons fit cleanly inside 360px height */
+  .wipeout-layout {
+    height: 100%;
+    max-height: 100%;
+    gap: 10px;
+  }
+  .wipeout-summary {
+    padding: 10px 12px;
+    gap: 6px;
+    border-radius: 14px;
+    justify-content: space-between;
+  }
+  .wipeout-head h2 {
+    font-size: 18px;
+  }
+  .wipeout-reason {
+    font-size: 11px;
+  }
+  .stat-box {
+    padding: 5px 4px;
+    border-radius: 9px;
+  }
+  .stat-box small {
+    font-size: 8.5px;
+  }
+  .stat-box strong {
     font-size: 14px;
   }
-  .hud-top-left {
+  .wo-student-row {
     padding: 5px 9px;
-    gap: 7px;
+    font-size: 11px;
   }
-  .zone-badge {
-    font-size: 9.5px;
-    padding: 3px 7px;
+  .score-form input {
+    padding: 7px 10px;
+    font-size: 12px;
   }
-  .metric span {
-    font-size: 14px;
+  .submit-feedback {
+    min-height: 13px;
+    font-size: 10.5px;
   }
-  .metric small {
-    font-size: 9.5px;
+  /* Compact Pause modal on phones */
+  .modal-card {
+    max-width: 340px;
+    padding: 14px 16px;
+    gap: 9px;
+    border-radius: 15px;
   }
-  .score-pill {
-    padding: 5px 12px;
+  .modal-card h2 {
+    font-size: 18px;
+  }
+  .setting-row {
+    font-size: 12.5px;
+  }
+  .modal-actions {
     gap: 6px;
   }
+  .ghost-btn {
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+  /* Compact In-Game HUD */
+  .hud-left-stack {
+    top: calc(8px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    gap: 5px;
+  }
+  .hud-top-left {
+    padding: 4px 8px;
+    gap: 6px;
+    border-radius: 11px;
+  }
+  .zone-badge {
+    font-size: 9px;
+    padding: 2.5px 6px;
+  }
+  .metric span {
+    font-size: 13.5px;
+  }
+  .metric small {
+    font-size: 9px;
+  }
+  .hud-top-center {
+    top: calc(8px + var(--safe-top));
+    gap: 4px;
+  }
+  .score-pill {
+    padding: 4px 11px;
+    gap: 5px;
+    border-radius: 11px;
+  }
   .score-label {
-    font-size: 9.5px;
+    font-size: 9px;
   }
   .score-value {
-    font-size: 17px;
+    font-size: 16px;
   }
   .combo-pill {
-    font-size: 11px;
-    padding: 3px 9px 4px;
-    min-width: 92px;
+    font-size: 10.5px;
+    padding: 2.5px 8px 3.5px;
+    min-width: 86px;
+  }
+  .hud-top-right {
+    top: calc(8px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    gap: 6px;
   }
   .callout-layer {
     top: 20%;
@@ -1250,19 +1403,31 @@ body,
     font-size: 8.5px;
   }
   .icon-btn {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .hud-bottom-right {
+    right: calc(12px + var(--safe-right));
+    bottom: calc(10px + var(--safe-bottom));
   }
   .boost-btn {
-    width: 106px;
-    height: 38px;
-    font-size: 12px;
+    width: 102px;
+    height: 36px;
+    font-size: 11.5px;
+    border-radius: 12px;
   }
   .student-pill {
-    min-width: 155px;
-    padding: 4px 8px 5px;
+    min-width: 148px;
+    padding: 3.5px 8px 4.5px;
+    border-radius: 10px;
   }
   .student-title {
-    font-size: 9.5px;
+    font-size: 9px;
+  }
+  .grind-wrap {
+    bottom: calc(14px + var(--safe-bottom));
+    width: 160px;
+    padding: 4px 9px 6px;
   }
 }

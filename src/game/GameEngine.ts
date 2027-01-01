@@ -214,6 +214,8 @@ export class GameEngine {
     this.resetRunState();
     this.applyQuality(this.loadSavedQuality());
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleResize);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
   }
 
   private loadSavedString(key: string, fallback: string): string {
@@ -290,7 +292,7 @@ export class GameEngine {
 
     const maxDpr = quality === 'HIGH' ? 2 : 1.25;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.handleResize();
   }
 
   public startLoop(): void {
@@ -434,9 +436,16 @@ export class GameEngine {
     });
   }
 
+  private getViewportSize(): { width: number; height: number } {
+    const vv = window.visualViewport;
+    return {
+      width: Math.max(1, Math.round(vv ? vv.width : window.innerWidth)),
+      height: Math.max(1, Math.round(vv ? vv.height : window.innerHeight)),
+    };
+  }
+
   private handleResize = (): void => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const { width, height } = this.getViewportSize();
     this.cameraRig.resize(width, height);
     const maxDpr = this.quality === 'HIGH' ? 2 : 1.25;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
@@ -1634,6 +1643,8 @@ export class GameEngine {
       this.rafId = null;
     }
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleResize);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
     this.world.dispose();
     this.rider.dispose();
     this.studentKid.dispose();

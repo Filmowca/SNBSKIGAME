@@ -29,7 +29,8 @@ export class CameraRig {
   }
 
   public resize(width: number, height: number): void {
-    this.camera.aspect = Math.max(0.5, width / Math.max(1, height));
+    const aspect = Math.max(0.5, width / Math.max(1, height));
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
 
@@ -71,8 +72,9 @@ export class CameraRig {
     this.currentPos.lerp(this.desiredPos, posDamp);
     this.currentLookAt.lerp(this.desiredLookAt, lookDamp);
 
-    // Dynamic FOV with speed + boost
-    const targetFov = 60 + speedRatio * 14 + (state.boostActive ? 9.5 : 0) + Math.min(4, airPullBack);
+    // Dynamic FOV with speed + boost (gentle vertical-safe adjustment on ultra-wide 20:9 phones!)
+    const ultraWideTrim = this.camera.aspect > 1.95 ? -4.5 : 0;
+    const targetFov = 60 + ultraWideTrim + speedRatio * 14 + (state.boostActive ? 9.5 : 0) + Math.min(4, airPullBack);
     this.currentFov = THREE.MathUtils.lerp(this.currentFov, targetFov, 1 - Math.exp(-6.5 * dt));
     if (Math.abs(this.camera.fov - this.currentFov) > 0.02) {
       this.camera.fov = this.currentFov;
