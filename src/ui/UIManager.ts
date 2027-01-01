@@ -736,10 +736,11 @@ export class UIManager {
     }`;
     this.calloutLayerEl.appendChild(el);
 
-    while (this.calloutLayerEl.children.length > 3) {
+    const maxVisible = window.innerHeight <= 480 || window.innerWidth <= 920 ? 2 : 3;
+    while (this.calloutLayerEl.children.length > maxVisible) {
       this.calloutLayerEl.firstElementChild?.remove();
     }
-    window.setTimeout(() => el.remove(), 1250);
+    window.setTimeout(() => el.remove(), 1100);
   }
 
   public showZoneBanner(zone: ZoneType): void {
