@@ -265,7 +265,7 @@ export const INSTRUCTORS: InstructorProfile[] = [
     id: 'artur',
     name: 'Artur',
     role: 'Strażak • Wóz Bojowy',
-    discipline: 'SNOWBOARD',
+    discipline: 'SKI',
     tagline: 'Jedzie na drabinie wozu strażackiego na sygnale! Taranuje wszystko • 0 pkt',
     accentHex: '#ef4444',
     jacketPrimary: 0x1b2436,

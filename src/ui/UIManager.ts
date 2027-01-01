@@ -445,20 +445,8 @@ export class UIManager {
 
     this.rosterGridEl.innerHTML = INSTRUCTORS.map((inst) => {
       const selected = inst.id === this.selectedInstructorId ? ' active' : '';
-      const icon = inst.isChessEasterEgg
-        ? '♟️'
-        : inst.isFiretruckEasterEgg
-          ? '🚒'
-          : inst.discipline === 'SKI'
-            ? '⛷️'
-            : '🏂';
-      const gearTag = inst.isChessEasterEgg
-        ? 'SNB • Szachy'
-        : inst.isFiretruckEasterEgg
-          ? 'Wóz • 0 pkt'
-          : inst.discipline === 'SKI'
-            ? 'Narty'
-            : 'Snowboard';
+      const icon = inst.discipline === 'SKI' ? '⛷️' : '🏂';
+      const gearTag = inst.discipline === 'SKI' ? 'Narty' : 'Snowboard';
       return `
         <button
           type="button"
