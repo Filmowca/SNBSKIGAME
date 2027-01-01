@@ -12,6 +12,7 @@ import type {
 import { AudioEngine } from '../audio/AudioEngine';
 import { InputManager } from '../input/InputManager';
 import { CameraRig } from './CameraRig';
+import { ChessSpotRig } from './ChessEasterEgg';
 import { getInstructorById, PHYSICS, STUDENT_TIERS, WORLD, ZONE_META } from './constants';
 import { ParticleSystem } from './ParticleSystem';
 import { InstructorRig, StudentKidRig, TetherRope } from './RiderModels';
@@ -42,6 +43,7 @@ export class GameEngine {
   private readonly rider: InstructorRig;
   private readonly studentKid: StudentKidRig;
   private readonly tetherRope: TetherRope;
+  private readonly chessSpot: ChessSpotRig;
   private readonly particles: ParticleSystem;
   private readonly input: InputManager;
   private readonly audio: AudioEngine;
@@ -148,6 +150,11 @@ export class GameEngine {
   private sprayCooldown = 0;
   private sparkCooldown = 0;
   private hudEmitTimer = 0;
+  private chessQuipCooldown = 0;
+  private chessQuipIdx = 0;
+  private readonly chessSpotX = 120;
+  private readonly chessSpotZ = 8;
+  private chessSpotY = 22;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -202,12 +209,17 @@ export class GameEngine {
     this.rider = new InstructorRig(this.instructor);
     this.studentKid = new StudentKidRig(this.instructor.discipline);
     this.tetherRope = new TetherRope();
+    this.chessSpot = new ChessSpotRig();
     this.particles = new ParticleSystem();
+
+    this.chessSpotY = 22;
+    this.chessSpot.root.position.set(this.chessSpotX, this.chessSpotY, this.chessSpotZ);
 
     this.scene.add(this.world.group);
     this.scene.add(this.rider.root);
     this.scene.add(this.studentKid.root);
     this.scene.add(this.tetherRope.mesh);
+    this.scene.add(this.chessSpot.root);
     this.scene.add(this.particles.mesh);
 
     this.syncStudentVisibility();
@@ -247,6 +259,10 @@ export class GameEngine {
     return this.instructor.id;
   }
 
+  private isChessMode(): boolean {
+    return Boolean(this.instructor.isChessEasterEgg);
+  }
+
   public setInstructor(id: string): void {
     const next = getInstructorById(id);
     this.instructor = next;
@@ -257,6 +273,7 @@ export class GameEngine {
     }
     this.rider.rebuild(next);
     this.studentKid.rebuild(next.discipline);
+    this.syncStudentVisibility();
     this.emitSnapshot(true);
   }
 
@@ -272,9 +289,12 @@ export class GameEngine {
   }
 
   private syncStudentVisibility(): void {
-    const show = this.gameMode === 'LESSON';
-    this.studentKid.root.visible = show;
-    this.tetherRope.mesh.visible = show;
+    const chess = this.isChessMode();
+    const showKid = this.gameMode === 'LESSON';
+    this.rider.root.visible = !chess;
+    this.studentKid.root.visible = showKid;
+    this.tetherRope.mesh.visible = showKid && !chess;
+    this.chessSpot.setShowKidOpponent(chess && showKid);
   }
 
   public applyQuality(quality: QualityLevel): void {
@@ -306,8 +326,13 @@ export class GameEngine {
     this.resetRunState();
     this.phase = 'PLAYING';
     this.input.setEnabled(true);
-    this.audio.setRunActive(true);
-    this.listeners.onZoneBanner(this.currentZone);
+    if (this.isChessMode()) {
+      this.audio.setRunActive(false);
+      this.emitCallout('♟️ DAMIAN GRA W SZACHY', 'DZISIAJ NIE ZJEŻDŻA • 0 KM/H', 'emerald');
+    } else {
+      this.audio.setRunActive(true);
+      this.listeners.onZoneBanner(this.currentZone);
+    }
     this.emitSnapshot(true);
   }
 
@@ -323,7 +348,7 @@ export class GameEngine {
     if (this.phase !== 'PAUSED') return;
     this.phase = 'PLAYING';
     this.input.setEnabled(true);
-    this.audio.setRunActive(true);
+    this.audio.setRunActive(!this.isChessMode());
     this.lastTimestamp = performance.now();
     this.emitSnapshot(true);
   }
@@ -338,16 +363,30 @@ export class GameEngine {
 
   public resetRunState(): void {
     this.world.reset(this.gameMode);
+    this.chessSpotY = 22;
+    this.chessSpot.root.position.set(this.chessSpotX, this.chessSpotY, this.chessSpotZ);
+    this.chessQuipCooldown = 0;
 
     this.riderState = 'GROUND';
-    this.x = 0;
-    this.z = 0;
-    this.prevZ = 0;
-    this.y = getTerrainHeight(0, 0);
-    this.prevGroundY = this.y;
-    this.vx = 0;
-    this.vy = 0;
-    this.speed = 19;
+    if (this.isChessMode()) {
+      this.x = this.chessSpotX;
+      this.z = this.chessSpotZ;
+      this.prevZ = this.chessSpotZ;
+      this.y = this.chessSpotY;
+      this.prevGroundY = this.chessSpotY;
+      this.vx = 0;
+      this.vy = 0;
+      this.speed = 0;
+    } else {
+      this.x = 0;
+      this.z = 0;
+      this.prevZ = 0;
+      this.y = getTerrainHeight(0, 0);
+      this.prevGroundY = this.y;
+      this.vx = 0;
+      this.vy = 0;
+      this.speed = 19;
+    }
 
     this.kidX = -0.85;
     this.kidZ = 2.65;
@@ -424,16 +463,25 @@ export class GameEngine {
     this.studentKid.root.position.set(this.kidX, this.kidY, this.kidZ);
     this.tetherRope.update(this.x, this.y + 0.85, this.z + 0.15, this.kidX, this.kidY + 0.55, this.kidZ - 0.15);
 
-    this.cameraRig.snapTo({
-      x: this.x,
-      y: this.y,
-      z: this.z,
-      speed: this.speed,
-      carveAmount: 0,
-      heightAboveGround: 0,
-      boostActive: false,
-      wipeout: false,
-    });
+    if (this.isChessMode()) {
+      this.cameraRig.camera.position.set(
+        this.chessSpotX + 1.4,
+        this.chessSpotY + 2.25,
+        this.chessSpotZ + 4.15
+      );
+      this.cameraRig.camera.lookAt(this.chessSpotX, this.chessSpotY + 0.95, this.chessSpotZ - 0.15);
+    } else {
+      this.cameraRig.snapTo({
+        x: this.x,
+        y: this.y,
+        z: this.z,
+        speed: this.speed,
+        carveAmount: 0,
+        heightAboveGround: 0,
+        boostActive: false,
+        wipeout: false,
+      });
+    }
   }
 
   private getViewportSize(): { width: number; height: number } {
@@ -486,9 +534,45 @@ export class GameEngine {
   };
 
   private updateStartAttract(dt: number): void {
+    this.chessSpot.update(dt, this.elapsedTime);
+
+    if (this.isChessMode()) {
+      this.x = this.chessSpotX;
+      this.y = this.chessSpotY;
+      this.z = this.chessSpotZ;
+
+      if (this.gameMode === 'LESSON') {
+        const kx = this.chessSpotX - 0.92;
+        const kz = this.chessSpotZ + 0.88;
+        this.studentKid.root.position.set(kx, this.chessSpotY, kz);
+        this.studentKid.root.rotation.set(0, Math.PI - 0.55, 0);
+        this.studentKid.updatePose({
+          dt,
+          time: this.elapsedTime,
+          speed: 0,
+          carveAmount: 0,
+          inAir: false,
+          skillLevel: 1,
+          cheerTimer: Math.sin(this.elapsedTime * 0.6) > 0.8 ? 0.4 : 0,
+        });
+      }
+
+      // Frame Damian's snowy chess clearing neatly in the left-center Start Screen window!
+      this.cameraRig.camera.position.set(
+        this.chessSpotX + 1.55 + Math.sin(this.elapsedTime * 0.35) * 0.28,
+        this.chessSpotY + 2.1,
+        this.chessSpotZ + 4.35
+      );
+      this.cameraRig.camera.lookAt(this.chessSpotX + 0.95, this.chessSpotY + 0.92, this.chessSpotZ - 0.18);
+      this.updateLightingAndAtmosphere(dt);
+      return;
+    }
+
     const sway = Math.sin(this.elapsedTime * 1.1) * 0.24;
     const groundY = getTerrainHeight(0, 0);
+    this.x = 0;
     this.y = groundY;
+    this.z = 0;
     this.rider.root.position.set(0, groundY, 0);
     getTerrainNormal(0, 0, this.surfaceNormal);
     this.alignQuat.setFromUnitVectors(this.upAxis, this.surfaceNormal);
@@ -542,6 +626,11 @@ export class GameEngine {
 
   private stepSimulation(dt: number): void {
     const input = this.input.poll(dt);
+
+    if (this.isChessMode()) {
+      this.stepChessEasterEgg(dt, input);
+      return;
+    }
 
     if (this.phase === 'WIPEOUT') {
       this.wipeoutTimer += dt;
@@ -706,6 +795,78 @@ export class GameEngine {
       grinding: this.riderState === 'GRIND',
       isPowder: this.currentZone === 'DZIKI_LAS',
       boostActive: this.boostActive,
+    });
+  }
+
+  private stepChessEasterEgg(dt: number, input: ReturnType<InputManager['poll']>): void {
+    this.x = this.chessSpotX;
+    this.y = this.chessSpotY;
+    this.z = this.chessSpotZ;
+    this.speed = 0;
+    this.distanceM = 0;
+    this.score = 0;
+    this.comboPoints = 0;
+    this.boostCharge = 0;
+    this.boostActive = false;
+
+    this.chessSpot.update(dt, this.elapsedTime);
+
+    if (this.gameMode === 'LESSON') {
+      const kx = this.chessSpotX - 0.92;
+      const kz = this.chessSpotZ + 0.88;
+      this.studentKid.root.position.set(kx, this.chessSpotY, kz);
+      this.studentKid.root.rotation.set(0, Math.PI - 0.55, 0);
+      this.studentKid.updatePose({
+        dt,
+        time: this.elapsedTime,
+        speed: 0,
+        carveAmount: 0,
+        inAir: false,
+        skillLevel: 1,
+        cheerTimer: Math.sin(this.elapsedTime * 0.5) > 0.82 ? 0.4 : 0,
+      });
+    }
+
+    // Gentle peaceful camera orbit around Damian's snowy chess table
+    const orbitAngle = Math.sin(this.elapsedTime * 0.22) * 0.58;
+    const radius = 4.35;
+    const camX = this.chessSpotX + Math.sin(orbitAngle) * radius;
+    const camZ = this.chessSpotZ + Math.cos(orbitAngle) * radius;
+    const camY = this.chessSpotY + 2.25 + Math.sin(this.elapsedTime * 0.35) * 0.12;
+    const camAlpha = 1 - Math.exp(-3.5 * dt);
+    this.cameraRig.camera.position.x = THREE.MathUtils.lerp(this.cameraRig.camera.position.x, camX, camAlpha);
+    this.cameraRig.camera.position.y = THREE.MathUtils.lerp(this.cameraRig.camera.position.y, camY, camAlpha);
+    this.cameraRig.camera.position.z = THREE.MathUtils.lerp(this.cameraRig.camera.position.z, camZ, camAlpha);
+    this.cameraRig.camera.lookAt(this.chessSpotX, this.chessSpotY + 0.95, this.chessSpotZ - 0.15);
+
+    this.chessQuipCooldown = Math.max(0, this.chessQuipCooldown - dt);
+    const triedToMove =
+      input.actionJustReleased ||
+      input.boostRequested ||
+      Math.abs(input.steer) > 0.65;
+    if (triedToMove && this.chessQuipCooldown <= 0) {
+      const quips: Array<[string, string]> = [
+        ['♟️ DAMIAN: „Spokojnie, najpierw roszada...”', '0 KM/H • KĄCIK SZACHOWY'],
+        ['♟️ DAMIAN: „Szach! Deska poczeka.”', 'NIE ZJEŻDŻA • PARTIA W TOKU'],
+        ['☕ DAMIAN: „Zaraz zjadę... po tej partii.”', 'HERBATKA I SZACHY'],
+        ['♟️ DAMIAN: „E4 → E5. Zero pośpiechu.”', 'DESKA WBITA W ŚNIEG'],
+        ['♟️ DAMIAN: „Tu jest idealny warun do gry.”', 'TYLKO SZACHY, NIC WIĘCEJ'],
+      ];
+      const [main, sub] = quips[this.chessQuipIdx % quips.length];
+      this.chessQuipIdx++;
+      this.chessQuipCooldown = 2.1;
+      this.audio.playOllie(false);
+      this.emitCallout(main, sub, 'emerald');
+    }
+
+    this.audio.updateContinuous({
+      speed: 0,
+      carveAbs: 0,
+      onGround: false,
+      inAir: false,
+      grinding: false,
+      isPowder: false,
+      boostActive: false,
     });
   }
 
@@ -1649,6 +1810,7 @@ export class GameEngine {
     this.rider.dispose();
     this.studentKid.dispose();
     this.tetherRope.dispose();
+    this.chessSpot.dispose();
     this.particles.dispose();
     this.renderer.dispose();
   }

@@ -91,6 +91,7 @@ export class UIManager {
   private instructorBioEl!: HTMLElement;
   private modeLessonBtn!: HTMLButtonElement;
   private modeSoloBtn!: HTMLButtonElement;
+  private startPlayBtn!: HTMLButtonElement;
 
   // Personal run history & Wipeout
   private startBestEl!: HTMLElement;
@@ -249,7 +250,7 @@ export class UIManager {
                 <span class="selector-label">WYBIERZ INSTRUKTORA</span>
                 <span id="instructor-bio" class="instructor-bio">...</span>
               </div>
-              <div id="roster-grid" class="roster-grid two-col" data-ui-interactive="true"></div>
+              <div id="roster-grid" class="roster-grid three-col" data-ui-interactive="true"></div>
 
               <div class="mode-and-cta">
                 <div class="mode-switch" data-ui-interactive="true">
@@ -413,6 +414,7 @@ export class UIManager {
     this.instructorBioEl = this.root.querySelector('#instructor-bio')!;
     this.modeLessonBtn = this.root.querySelector('#btn-mode-lesson')!;
     this.modeSoloBtn = this.root.querySelector('#btn-mode-solo')!;
+    this.startPlayBtn = this.root.querySelector('#btn-start-play')!;
 
     this.startBestEl = this.root.querySelector('#start-best-chip')!;
     this.startHistoryList = this.root.querySelector('#start-history-list')!;
@@ -433,11 +435,16 @@ export class UIManager {
   private renderRoster(): void {
     const active = getInstructorById(this.selectedInstructorId);
     this.instructorBioEl.textContent = `${active.role} • ${active.tagline}`;
+    this.startPlayBtn.textContent = active.isChessEasterEgg ? 'GRAJ W SZACHY ♟️' : 'DAWAJ NA STOK!';
 
     this.rosterGridEl.innerHTML = INSTRUCTORS.map((inst) => {
       const selected = inst.id === this.selectedInstructorId ? ' active' : '';
-      const icon = inst.discipline === 'SKI' ? '⛷️' : '🏂';
-      const gearTag = inst.discipline === 'SKI' ? 'Narty' : 'Snowboard';
+      const icon = inst.isChessEasterEgg ? '♟️' : inst.discipline === 'SKI' ? '⛷️' : '🏂';
+      const gearTag = inst.isChessEasterEgg
+        ? 'SNB • Szachy'
+        : inst.discipline === 'SKI'
+          ? 'Narty'
+          : 'Snowboard';
       return `
         <button
           type="button"
@@ -613,20 +620,30 @@ export class UIManager {
     this.speedValEl.textContent = String(snap.speedKmh);
     this.distValEl.textContent = formatNumber(snap.distanceM);
 
-    if (this.zoneBadgeEl.dataset.zone !== snap.zone) {
+    const isChess = snap.instructorId === 'damian';
+
+    if (isChess) {
+      if (this.zoneBadgeEl.dataset.zone !== 'CHESS') {
+        this.zoneBadgeEl.dataset.zone = 'CHESS';
+        this.zoneBadgeEl.textContent = 'KĄCIK SZACHOWY ♟️';
+        this.zoneBadgeEl.style.background = '#10b981';
+      }
+    } else if (this.zoneBadgeEl.dataset.zone !== snap.zone) {
       this.zoneBadgeEl.dataset.zone = snap.zone;
       const meta = ZONE_META[snap.zone];
       this.zoneBadgeEl.textContent = meta.label;
       this.zoneBadgeEl.style.background = meta.bannerColor;
     }
 
-    const showStudent = snap.mode === 'LESSON';
+    const showStudent = snap.mode === 'LESSON' && !isChess;
     this.studentHudPill.classList.toggle('hidden', !showStudent);
     if (showStudent) {
       this.studentDotEl.style.background = snap.studentBadgeHex;
       this.studentTitleEl.textContent = `UCZEŃ LVL ${snap.studentLevel} • ${snap.studentTitle}`;
       this.studentBarFillEl.style.transform = `scaleX(${Math.max(0.03, snap.studentProgress)})`;
     }
+
+    this.boostBtn.classList.toggle('hidden', isChess);
 
     if (snap.comboPoints > 0) {
       this.comboWrapEl.classList.remove('hidden');

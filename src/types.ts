@@ -17,7 +17,7 @@ export type QualityLevel = 'HIGH' | 'LOW';
 export type RiderState = 'GROUND' | 'AIR' | 'GRIND' | 'WIPEOUT';
 
 export interface InstructorProfile {
-  id: 'marysia' | 'karol';
+  id: 'marysia' | 'karol' | 'damian';
   name: string;
   role: string;
   discipline: Discipline;
@@ -27,7 +27,7 @@ export interface InstructorProfile {
   jacketSecondary: number;
   pantsColor: number;
   helmetColor: number;
-  headwear: 'helmet' | 'headband';
+  headwear: 'helmet' | 'headband' | 'beanie';
   goggleStyle: 'violet' | 'none';
   hairStyle: 'longWavy' | 'shortMale';
   hairColor: number;
@@ -36,6 +36,7 @@ export interface InstructorProfile {
   slingColor?: number;
   hasBlueSielanaBib?: boolean;
   hasGradientTights?: boolean;
+  isChessEasterEgg?: boolean;
   gearTheme: 'frostHeart' | 'sielanaBlue';
   speedBonus: number;
   teachBonus: number;
